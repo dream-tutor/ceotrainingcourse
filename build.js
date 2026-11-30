@@ -455,7 +455,7 @@ function consultHtml(preset = {}) {
           <b>수집 항목</b>: 이름, 연락처, 소속, 직급(적은 경우), 문의 과정, 문의 지역, 문의 내용(적은 경우). 신청 일시와 신청한 페이지 주소도 함께 저장됩니다.<br>
           <b>이용 목적</b>: 상담 연락과 과정 일정·수강료·접수 절차 안내<br>
           <b>보관</b>: 접수 내용은 운영자가 관리하는 구글 시트에 저장되고 담당자에게 메일로 전달됩니다. 서비스 서버가 국외에 있을 수 있습니다.<br>
-          동의하지 않으실 수 있습니다. 동의하지 않으시면 온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다.
+          동의하지 않으실 수 있습니다. 동의하지 않으시면 상담 신청을 보낼 수 없습니다.
         </div>
       </details>
       <button type="submit" class="btn btn-ink form-submit">상담 신청하기${IC.arrow}</button>
@@ -464,7 +464,7 @@ function consultHtml(preset = {}) {
         <strong>상담 신청이 접수되었습니다.</strong>
         <p>확인 후 순서대로 연락드리겠습니다. 감사합니다.</p>
       </div>
-      <p class="form-fail" id="consultFail" hidden role="alert" data-msg="접수가 전달되지 않았습니다. 잠시 뒤 다시 시도하시거나 전화로 문의해 주시면 바로 도와드리겠습니다." data-tel="${PHONE.tel}" data-tel-label="전화 상담"></p>
+      <p class="form-fail" id="consultFail" hidden role="alert" data-msg="접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 보내 주세요."></p>
     </form>
   </div>
 </dialog>`;
@@ -473,6 +473,7 @@ function consultHtml(preset = {}) {
 // 모바일에서만 접는 목록(details.fold). 넓은 화면에서는 파싱 도중 바로 열어 예전 모습 그대로 둔다
 const FOLD_OPEN = `<script>if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.fold:not([open])").forEach(function(d){d.open=true})</script>`;
 
+// 푸터 + 플로팅. 플로팅은 [상담 신청] 하나 — 2026-11-30 사장님 지시로 전화 버튼을 뺐다(PC·모바일 모두). 다시 넣지 말 것
 function footerHtml(file) {
   const regions = Object.entries(REGIONS).map(([slug, r]) => `<a href="${regionFile(slug)}">${esc(r.name)}</a>`).join("");
   const courses = COURSE_ORDER.map((k) => `<a href="${courseFile(k)}">${esc(COURSES[k].name)}</a>`).join("");
@@ -499,7 +500,6 @@ function footerHtml(file) {
   </div>
 </footer>
 <div class="float" id="float">
-  <a class="float-tel" href="tel:${PHONE.tel}" aria-label="전화 상담 ${PHONE.display}">${IC.phone}<span>전화 상담</span></a>
   <a class="float-cta" href="#consult">상담 신청</a>
 </div>`;
 }
@@ -1142,7 +1142,7 @@ function buildRegion(slug) {
     <div class="venue reveal">
       <h3>담당 지사</h3>
       <p>${esc(br.label)}</p>
-      <small>지사 연락은 상담 신청이나 전화 상담 버튼으로 받고 있습니다.</small>
+      <small>지사 연락은 상담 신청으로 받고 있습니다.</small>
     </div>
   </div>
 </section>
@@ -1725,7 +1725,7 @@ function buildCombo(slug, t) {
     <div class="venue reveal">
       <h3>담당 지사</h3>
       <p>${esc(br.label)}</p>
-      <small>지사 연락은 상담 신청이나 전화 상담 버튼으로 받고 있습니다.</small>
+      <small>지사 연락은 상담 신청으로 받고 있습니다.</small>
     </div>
   </div>
 </section>

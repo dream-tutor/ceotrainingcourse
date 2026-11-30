@@ -476,7 +476,6 @@ ul,ol{margin:0;padding:0;list-style:none}
 .js .float:not(.is-on){opacity:0;transform:translateY(16px);pointer-events:none;visibility:hidden}
 .float a{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:54px;padding:0 24px;border-radius:999px;font-size:15.5px;font-weight:700;letter-spacing:-.01em;box-shadow:0 14px 30px -10px rgba(12,12,12,.4);transition:transform .3s var(--ease),background .3s,opacity .3s}
 .float a:hover{transform:translateY(-2px)}
-.float-tel{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .float-cta{background:var(--accent);color:var(--ink)}
 .float-cta.is-off{display:none}
 

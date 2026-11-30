@@ -575,7 +575,7 @@
       if (!agree.checked) {
         agree.classList.add("is-bad");
         agree.setAttribute("aria-invalid", "true");
-        showError("개인정보 수집·이용에 동의하셔야 상담 신청을 보낼 수 있습니다. 전화 상담은 동의 없이도 이용하실 수 있습니다.");
+        showError("개인정보 수집·이용에 동의하셔야 상담 신청을 보낼 수 있습니다.");
         agree.focus();
         return;
       }
