@@ -52,32 +52,33 @@ for (const t of ["2026-04-05", "2026-05-01", "2026-06-15", "2026-07-27", "2026-0
 // 데이터를 갱신하지 않은 채 시간이 흐르면 개강일이 한참 지난 행이 남는다.
 // 그 행이 open/soon으로 뒤집히면 이미 끝난 기수를 모집한다고 안내하게 된다
 console.log("4. 지난 기수가 '접수 중'으로 되살아나지 않는다");
-for (const t of ["2026-09-22", "2026-11-01", "2026-12-15", "2027-01-10", "2027-03-01"]) {
+for (const t of ["2026-12-02", "2027-01-10", "2027-03-01", "2027-05-01", "2027-06-30"]) {
   const ref = day(t);
   for (const r of SCHEDULE) {
+    if (D.schedDate(r.open, ref) == null) continue; // "3월 중"처럼 날짜 미정
     const { m, d } = mmddOf(r);
     // 이 데이터가 가리키는 실제 개강일 — 2026년 하반기 일정 + 2027년 1~6월 개강분(2026-11-02 서울 CEO 104기 01.12 사전 안내)
-    const actual = Date.UTC(m <= 6 ? 2027 : 2026, m - 1, d);
+    const actual = Date.UTC(2027, m - 1, d); // 2026-12-02 부터 데이터는 2027 상반기 일정뿐
     if (actual >= ref - 60 * 864e5) continue; // 아직 최근이면 검사 대상 아님
     const st = D.schedStatus(r, ref);
     check(st !== "open" && st !== "soon", `${t} 빌드 · ${r.name} ${r.gi}기(실제 ${iso(actual)})가 ${st} → ${iso(D.schedDate(r.open, ref))}`);
   }
 }
 
-// ── 5. 오늘 기준 기대값
+// ── 5. 오늘 기준 기대값 (2026-12-02 본사 2027 상반기 일정 24개 + 서울 청소년 01.18)
 console.log("5. 오늘 기준 표본");
 {
-  const ref = day("2026-09-22");
+  const ref = day("2026-12-02");
   const jinju = SCHEDULE.find((r) => r.name === "진주 CEO");
-  check(iso(D.closeDate(jinju, ref)) === "2027-01-11", `진주 수료일 ${iso(D.closeDate(jinju, ref))} (기대 2027-01-11)`);
+  check(iso(D.closeDate(jinju, ref)) === "2027-05-31", `진주 수료일 ${iso(D.closeDate(jinju, ref))} (기대 2027-05-31)`);
   check(D.schedStatus(jinju, ref) === "open", `진주 상태 ${D.schedStatus(jinju, ref)} (기대 open)`);
+  const youth = SCHEDULE.find((r) => r.course === "youth");
+  check(iso(D.schedDate(youth.open, ref)) === "2027-01-18", `청소년 개강 ${iso(D.schedDate(youth.open, ref))} (기대 2027-01-18)`);
   const active = SCHEDULE.filter((r) => D.isActive(r, ref));
   const regions = new Set(active.map((r) => r.region)).size;
   console.log(`   모집 중 ${active.length}개 기수 · ${regions}개 지역`);
-  // 2026-10-06 세종 CEO 1기가 본사 목록에서 빠져 15·11 → 14·10
-  // 2026-11-02 서울 청소년(12.28)·서울 CEO 104기(2027.01.12) 사전 안내 추가로 14 → 16 (지역은 서울이라 그대로)
-  check(active.length === 16, `모집 기수 ${active.length} (기대 16)`);
-  check(regions === 10, `모집 지역 ${regions} (기대 10)`);
+  check(active.length === 25, `모집 기수 ${active.length} (기대 25)`);
+  check(regions === 22, `모집 지역 ${regions} (기대 22)`);
 }
 
 console.log(fail ? `\n실패 ${fail}건` : "\n전부 통과");

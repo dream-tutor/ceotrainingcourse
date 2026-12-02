@@ -67,6 +67,9 @@ const ASSETS = ["dc-logo-white.png", "dc-logo-black.png", "class-001.jpg", "clas
 const VER = Date.now().toString(36); // 빌드마다 갱신 — CSS·JS 캐시 어긋남 방지
 
 const fee = (v) => (v == null ? "상담 시 안내" : v.toLocaleString("ko-KR") + "원");
+// 행의 수강료 — 본사 금액을 받기 전 지난 기수 기준으로 넣은 값(data.js feeEst)은 '(예정)'을 붙인다 (2026-12-02 사장님)
+const feeOf = (r) => fee(r.fee) + (r.fee != null && r.feeEst ? " (예정)" : "");
+const FEE_EST_NOTE = "수강료는 지난 기수 기준 예정 금액으로, 본사 확정 때 바뀔 수 있습니다.";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lines = (arr) => arr.map((t) => `<span class="ln">${esc(t)}</span>`).join(" ");
 const tl = (t) => (Array.isArray(t) ? lines(t) : esc(t)); // 제목: 배열이면 줄 단위, 문자열이면 그대로
@@ -268,7 +271,7 @@ function schedRow(r) {
         <div class="sch-date"><strong>${esc(openLabel(r))}</strong><span>${esc(r.day || "")}</span></div>
         <div class="sch-main"><h3><a href="${regionFile(r.region)}">${esc(r.name)}</a>${r.gi ? ` <em>${esc(r.gi)}기</em>` : ""}</h3><p><a href="${courseFile(r.course)}">${esc(courseName)}</a> · ${esc(period)}</p></div>
         <div class="sch-end">
-          <div class="sch-fee">${fee(r.fee)}${r.includes ? `<button type="button" class="fee-note" aria-label="${esc(r.name)} 수강료 포함 항목" data-note="${esc(r.includes)}">포함 항목</button>` : ""}</div>
+          <div class="sch-fee">${feeOf(r)}${r.includes ? `<button type="button" class="fee-note" aria-label="${esc(r.name)} 수강료 포함 항목" data-note="${esc(r.includes)}">포함 항목</button>` : ""}</div>
           <div class="sch-st"><span class="st-badge">${ST_LABEL[st]}</span></div>
           <a class="sch-cta" href="#consult" data-preset-course="${esc(c.name)}" data-preset-region="${esc(reg.name)}" aria-label="${esc(r.name)} 상담 신청">상담${IC.arrow}</a>
         </div>
@@ -277,7 +280,8 @@ function schedRow(r) {
 // tools: 대상·지역 필터가 있는 전체 목록(홈·일정 페이지) / 없으면 그대로 다 보여 주는 목록(과정·지역 페이지)
 function schedListHtml(rows, { tools = false } = {}) {
   const items = rows.slice().sort(bySchedule).map(schedRow).join("\n      ");
-  if (!tools) return `<ul class="sch-list reveal">\n      ${items}\n    </ul>`;
+  const estNote = rows.some((r) => r.feeEst && r.fee != null) ? `\n    <p class="lead sch-fee-note" style="font-size:.86em;margin-top:10px">${esc(FEE_EST_NOTE)}</p>` : "";
+  if (!tools) return `<ul class="sch-list reveal">\n      ${items}\n    </ul>${estNote}`;
   const pills = [`<button type="button" class="pill is-on" role="radio" data-group="all" aria-checked="true">전체</button>`]
     .concat(GROUPS.map((g) => `<button type="button" class="pill" role="radio" data-group="${g.key}" aria-checked="false" tabindex="-1">${g.label}</button>`)).join("");
   const regionOpts = Object.entries(REGIONS).map(([slug, r]) => `<option value="${slug}">${r.name}</option>`).join("");
@@ -293,7 +297,7 @@ function schedListHtml(rows, { tools = false } = {}) {
     <div class="sch-foot">
       <button type="button" class="sch-more" id="schMore" aria-expanded="false" hidden><span></span>${IC.plus}</button>
       <button type="button" class="sch-past" id="schPast" aria-expanded="false" hidden>이미 개강한 기수 <b></b>개 <i>보기</i></button>
-    </div>`;
+    </div>${estNote}`;
 }
 
 // 카드 아래 '모집 현황' 줄 — 빌드 시점 값으로 찍되, app.js가 접속 시점 기준으로 다시 채운다.
@@ -381,6 +385,7 @@ function regionFacts(slug) {
   const gi = all.filter((x) => x.gi).map((x) => +x.gi).filter((n) => !isNaN(n));
   const sisters = Object.keys(REGIONS).filter((x) => x !== slug && REGIONS[x].branch === r.branch);
   const alum = ALUMNI.filter((a) => a.region === slug);
+  const feeEst = act.some((x) => x.feeEst);
   const fees = [...new Set(act.map((x) => x.fee).filter(Boolean))].sort((a, b) => a - b);
   const out = [];
   if (gi.length) {
@@ -397,6 +402,7 @@ function regionFacts(slug) {
   // 모집 중인 기수 가운데 수강료가 아직 없는 기수(서울 CEO 104기)가 섞여 있으면 이 문장을 쓰지 않는다 —
   //   '모집 중인 기수의 수강료는 770,000원'이라고 쓰면 청소년 과정 금액이 최고경영자 코스 금액처럼 읽힌다 (2026-11-17). 금액은 일정 목록의 줄마다 나온다
   if (fees.length && act.every((x) => x.fee != null)) out.push(fees.length === 1 ? `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}입니다.` : `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}부터 ${fee(fees[fees.length - 1])}까지입니다.`);
+  if (feeEst && fees.length && act.every((x) => x.fee != null)) out.push("지난 기수 기준 예정 금액이라 본사 확정 때 바뀔 수 있습니다.");
   return out;
 }
 
@@ -1002,7 +1008,7 @@ ${consultHtml({ course: c.name })}`;
           startDate: isoDay(schedDate(r.open)),
           ...(isDayCourse(r) && closeDate(r) ? { endDate: isoDay(closeDate(r)) } : {}), // 수료일은 본사 확인분이 아니어서 내보내지 않는다 (data.js 주석 참고)
           courseSchedule: { "@type": "Schedule", repeatFrequency: isDayCourse(r) ? "P1D" : "P1W", ...(byDayLd(r.day).length ? { byDay: byDayLd(r.day) } : {}) },
-          ...(r.fee ? { offers: { "@type": "Offer", price: r.fee, priceCurrency: "KRW", category: "수강료", availability: "https://schema.org/InStock", validFrom: TODAY } } : {}),
+          ...(r.fee && !r.feeEst ? { offers: { "@type": "Offer", price: r.fee, priceCurrency: "KRW", category: "수강료", availability: "https://schema.org/InStock", validFrom: TODAY } } : {}),
         })),
       } : {}),
       dateModified: pageDate(courseFile(key)),
@@ -1844,7 +1850,7 @@ const youthDatesLong = (x) => {
   const [om, od] = x.open.split(".").map(Number), [cm, cd] = x.close.split(".").map(Number);
   return `${om}월 ${od}일(${yDay(x)})~${cm === om ? "" : cm + "월 "}${cd}일(${yDay(x, true)})`;
 };
-const youthSeason = (x) => { const m = Number(x.open.split(".")[0]); return `${new Date(schedDate(x.open)).getUTCFullYear()} ${m === 12 || m <= 2 ? "겨울방학" : m === 7 || m === 8 ? "여름방학" : "방학"}`; };
+const youthSeason = (x) => { const m = Number(x.open.split(".")[0]); return `${new Date(schedDate(x.open)).getUTCFullYear() - (m <= 2 ? 1 : 0)} ${m === 12 || m <= 2 ? "겨울방학" : m === 7 || m === 8 ? "여름방학" : "방학"}`; };
 const feeMan = (v) => (v % 10000 === 0 ? `${(v / 10000).toLocaleString("ko-KR")}만 원` : fee(v));
 // content-extra.js YOUTH_CAMP 의 토큰을 접수 중인 첫 청소년 기수 값으로 바꾼다
 const youthFill = (s, x) => String(s)
