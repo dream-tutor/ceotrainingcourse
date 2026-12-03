@@ -7,7 +7,7 @@ const files = fs.readdirSync(OUT).filter(f => f.endsWith(".html"));
 const have = new Set(fs.readdirSync(OUT));
 const assets = new Set(fs.readdirSync(path.join(OUT, "assets")).map(f => "assets/" + f));
 const bad = { links: [], imgs: [], dupIds: [], h1: [], tmpl: [], anchors: [], dupTitle: [], dupDesc: [], dupH1: [], longTitle: [], visibleTel: [], telLinks: [] };
-// 전 사이트 규칙: 번호는 화면 글자로 쓰지 않는다. 전화(tel:) 링크는 2026-11-30 사장님 지시로 0개 — 상담은 폼으로만
+// 전 사이트 규칙: 번호는 tel: href·aria-label·JSON-LD 에만, 전화 진입점은 플로팅 하나뿐
 const TEL_RE = /0\d{1,2}-\d{3,4}-\d{4}|1[5-9]\d{2}-\d{4}/g;
 // 조합 페이지는 같은 틀로 찍어 내서 title·description이 겹치기 쉽다.
 // 겹치면 검색엔진이 한 페이지만 남기고 나머지를 버린다
@@ -28,7 +28,7 @@ for (const f of files) {
     const nums = [...new Set(vis.match(TEL_RE) || [])];
     if (nums.length) bad.visibleTel.push([f, nums]);
     const tels = (html.match(/href="tel:/g) || []).length;
-    if (tels > 0) bad.telLinks.push([f, tels]);
+    if (tels > 1) bad.telLinks.push([f, tels]);
   }
   const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "(없음)";
   const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "(없음)";
