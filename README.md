@@ -34,6 +34,11 @@ npx wrangler deploy          # wrangler.toml 의 [assets] directory=./docs 를 �
 - `404.html` 은 없는 주소에 워커가 404 상태로 내주지만 `/404.html` 을 직접 열면 200 이라, `noindex` 를 달고
   canonical·RSS·og:url 을 넣지 않는다(2026-11-10). `/a/b/c` 같은 하위 주소에서도 뜨므로 `layout()` 의 `rootLinks()` 가
   href·src 를 루트 기준(`/`)으로 바꾼다. `<base href>` 는 쓰지 않는다 — 쓰면 `#main` 건너뛰기 링크가 홈으로 넘어간다.
+- **문의 남기기 `/ask`**(2026-12-03 사장님 — 전화를 못 받았을 때 문자로 보내는 주소): 파일은 `docs/ask.html`(`build.js buildAsk()`), 주소는 `/ask` 하나다.
+  `src/worker.js` 가 `/ask` 에 ask.html 을 200 으로 내주고 `/ask.html`·`/ask/` 는 `/ask` 로 301 한다. noindex,follow·canonical `/ask`,
+  사이트맵·RSS 에서 빼고(404 와 같은 자리) 다른 페이지에서 링크하지 않는다. 상담 폼은 `consultHtml()` 결과를 그대로 쓰되 팝업(dialog)을
+  펼친 `div#consult` 로 바꾸고 닫기 단추·안내 문구 칸·동의 안내의 '전화 상담은 그대로' 문장만 뺀다(칸·전송은 같다 — consultHtml 을 고치면
+  buildAsk 의 바꿔치기가 맞는지 볼 것, 못 찾으면 빌드가 멈춘다). 전화 띠(`.float`)는 그 장 `<style>` 로만 숨긴다.
 - `rss.xml`(네이버 서치어드바이저 제출용)은 조합 페이지와 404 를 뺀 77장이다. 날짜는 공개일로 고정했다 —
   빌드 날짜를 넣으면 빌드할 때마다 모든 글이 새 글처럼 보인다. 새 페이지를 더하면 `RSS_DATES` 에 그 파일만 그날 날짜로 적는다.
 - `src/worker.js` 는 **http 로 들어온 요청**과 대표 도메인이 아닌 호스트(www 등)를 https 대표 주소로 301 한다(2026-09-29).

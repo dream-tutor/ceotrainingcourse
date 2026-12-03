@@ -57,6 +57,10 @@ const SITE = {
   VERIFY_NAVER: "126647b38491a989a24ebfb64bc5e0ca081c4836,f225944c909aefda110b2ab042b9a143b4d593c2", // 앞: ceotrainingcourse.com · 뒤: www 로 먼저 등록했던 것
 };
 
+// 문의 남기기 장 (2026-12-03 사장님) — 파일은 ask.html, 주소는 /ask (src/worker.js 가 /ask 에 이 파일을 내준다).
+//   noindex,follow · 사이트맵·RSS 에 넣지 않고 다른 페이지에서 링크하지 않는다 → buildAsk()
+const ASK_FILE = "ask.html";
+
 const OUT = path.join(__dirname, "docs"); // 첫 사이트와 같은 배포 구조 (GitHub Pages: main 브랜치 /docs)
 const SRC = path.join(__dirname, "src");
 const ASSET_FROM = path.join(__dirname, "..", "site", "assets"); // 얼굴 처리된 사진만 들어 있는 폴더 — 원본(교육과정사진)은 쓰지 않는다
@@ -518,7 +522,7 @@ function footerHtml(file) {
 // 페이지마다 제목·설명 — RSS 가 쓴다
 const PAGE_META = new Map();
 
-function layout({ file, title, desc, body, hero, ld = [], trail = null }) {
+function layout({ file, title, desc, body, hero, ld = [], trail = null, head = "" }) {
   title = fitTitle(title);
   desc = fitDesc(desc);
   PAGE_META.set(file, { title, desc });
@@ -529,7 +533,9 @@ function layout({ file, title, desc, body, hero, ld = [], trail = null }) {
   // 404는 /404.html 을 직접 열면 200으로 나간다 — 색인되지 않게 noindex 를 달고 canonical·RSS·og:url 은 넣지 않는다.
   // <base href> 를 쓰면 '#main' 같은 앵커가 홈(/#main)으로 풀려 건너뛰기 링크가 다른 문서로 간다.
   // 그래서 base 대신 아래 rootLinks() 로 href·src 를 루트 기준(/)으로 바꾼다(카네기 1과 같은 방식, 2026-11-10 점검)
-  const url = is404 ? "" : (SITE.BASE_URL ? abs(file) : "");
+  // 문의 남기기(ask.html)는 주소가 /ask 다 — canonical·og:url 은 그 주소로, RSS 링크 대신 noindex,follow (2026-12-03)
+  const isAsk = file === ASK_FILE;
+  const url = is404 ? "" : (SITE.BASE_URL ? (isAsk ? `${SITE.BASE_URL}/ask` : abs(file)) : "");
   const ldAll = [...ld];
   const bl = trail && crumbsLd(trail);
   if (bl) ldAll.push(bl);
@@ -543,7 +549,7 @@ function layout({ file, title, desc, body, hero, ld = [], trail = null }) {
 <meta name="description" content="${esc(desc)}">
 ${[["google", SITE.VERIFY_GOOGLE], ["naver", SITE.VERIFY_NAVER]].flatMap(([k, v]) => String(v || "").split(",").map((c) => c.trim()).filter(Boolean).map((c) => `<meta name="${k}-site-verification" content="${esc(c)}">
 `)).join("")}${url ? `<link rel="canonical" href="${url}">
-<link rel="alternate" type="application/rss+xml" title="${esc(SITE.NAME)}" href="${SITE.BASE_URL}/rss.xml">` : `<meta name="robots" content="noindex">`}
+${isAsk ? `<meta name="robots" content="noindex,follow">` : `<link rel="alternate" type="application/rss+xml" title="${esc(SITE.NAME)}" href="${SITE.BASE_URL}/rss.xml">`}` : `<meta name="robots" content="noindex">`}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(withSuffix(title))}">
 <meta property="og:description" content="${esc(desc)}">
@@ -562,7 +568,7 @@ ${SITE.BASE_URL ? `<meta property="og:image" content="${SITE.BASE_URL}/assets/og
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
-<link rel="stylesheet" href="${ROOT}style.css?v=${VER}">
+<link rel="stylesheet" href="${ROOT}style.css?v=${VER}">${head ? "\n" + head : ""}
 <script>document.documentElement.className += ' js';</script>
 ${ldAll.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join("\n")}
 </head>
@@ -1820,6 +1826,39 @@ ${consultHtml()}`;
   });
 }
 
+// 문의 남기기 /ask (2026-12-03 사장님) — 전화를 못 받았을 때 사장님이 문자로 보내는 주소.
+//   상담 폼은 다른 장과 같은 consultHtml() 을 그대로 쓴다(칸 이름·필수·검사·전송·완료 화면·t.js 집계가 같다).
+//   다른 장에서는 '상담 신청'을 눌러야 뜨는 팝업(dialog)이지만, 이 장에서는 처음부터 펼친 폼으로 둔다:
+//   dialog → div(id="consult" 는 그대로 — 머리글 '상담 신청'을 누르면 app.js 가 첫 칸에 초점을 준다), 닫기 단추·안내 문구 칸은 뺀다.
+//   과정·지역은 홈 폼처럼 아무것도 고르지 않은 상태. 전화 버튼 띠(.float)는 이 장 <style> 로만 숨긴다(공용 CSS·JS 는 그대로).
+//   동의 안내의 '전화 상담은 그대로 이용' 문장은 이 장 결과에서만 뺀다. 전송 실패 안내(data-tel)는 공용 폼 그대로 둔다.
+function buildAsk() {
+  const swap = (s, re, to, what) => { if (!re.test(s)) throw new Error(`buildAsk: 상담 폼에서 ${what} 을(를) 찾지 못했습니다 — consultHtml() 이 바뀌었으면 여기도 맞출 것`); return s.replace(re, to); };
+  let form = consultHtml();
+  form = swap(form, /^<dialog class="consult-dlg" id="consult" aria-labelledby="consultT">/, `<div class="ask-form" id="consult">`, "팝업 여는 태그");
+  form = swap(form, /<\/dialog>$/, "</div>", "팝업 닫는 태그");
+  form = swap(form, /\s*<button type="button" class="dlg-x"[^]*?<\/button>/, "", "닫기 단추");
+  form = swap(form, /\s*<div class="consult-copy">[^]*?<\/div>/, "", "안내 문구 칸");
+  form = swap(form, /온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다\./, "온라인 상담 신청은 할 수 없습니다.", "동의 안내의 전화 문장");
+  const head = `<style>
+/* 문의 남기기 장에서만: 전화 버튼 띠 숨김, 상담 폼을 히어로 바로 아래에 펼친다 */
+.float{display:none!important}
+.ask-sec{padding:clamp(20px,3vw,40px) 0 clamp(56px,8vw,96px);background:var(--peach)}
+.ask-form{max-width:760px}
+.ask-form .consult-in{display:block}
+</style>`;
+  return layout({
+    file: ASK_FILE, title: "문의 남기기", desc: "전화를 받지 못해 죄송합니다. 여기에 남겨 주시면 확인하는 대로 연락드리겠습니다.",
+    hero: heroSm({ title: "전화를 받지 못해 죄송합니다", sub: "여기에 남겨 주시면 확인하는 대로 연락드리겠습니다." }),
+    body: `<section class="ask-sec">
+  <div class="wrap">
+    ${form}
+  </div>
+</section>`,
+    head,
+  });
+}
+
 // ------------------------------------------------------------
 // 출력
 // ------------------------------------------------------------
@@ -2084,13 +2123,14 @@ const PAGE_LIST = [
   ["next-cohort.html", buildNextCohort],
   ["youth-leadership-camp.html", buildYouthCamp],
   ["404.html", build404],
+  [ASK_FILE, buildAsk], // 문의 남기기 /ask — 사이트맵·RSS 에서 뺀다(아래)
 ];
 
 fs.mkdirSync(path.join(OUT, "assets"), { recursive: true });
 // 지난 빌드의 잔재(이름이 바뀐 페이지)가 남지 않도록 html만 먼저 지운다
 const WILL_WRITE = new Set(PAGE_LIST.map(([n]) => n));
 // 생성기가 만드는 이름 형태 — 이 형태인데 이번 목록에 없으면 이름이 바뀐 옛 페이지이므로 지운다
-const GENERATED = new RegExp("^(index|courses|schedule|regions|concerns|topics|corporate|reviews|about|faq|404|next-cohort|youth-leadership-camp|course-[a-z]+|region-[a-z-]+|concern-[a-z-]+|topic-[a-z-]+|[a-z-]+-(" + COMBO_TOPICS.map((t) => t.slug).join("|") + "))\.html$");
+const GENERATED = new RegExp("^(index|courses|schedule|regions|concerns|topics|corporate|reviews|about|faq|404|ask|next-cohort|youth-leadership-camp|course-[a-z]+|region-[a-z-]+|concern-[a-z-]+|topic-[a-z-]+|[a-z-]+-(" + COMBO_TOPICS.map((t) => t.slug).join("|") + "))\.html$");
 const existing = fs.readdirSync(OUT).filter((f) => f.endsWith(".html"));
 const stale = existing.filter((f) => !WILL_WRITE.has(f) && GENERATED.test(f));
 const strays = existing.filter((f) => !WILL_WRITE.has(f) && !GENERATED.test(f));
@@ -2107,7 +2147,8 @@ for (const f of ASSETS) {
 }
 fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 if (SITE.BASE_URL) {
-  const urls = PAGE_LIST.map(([f]) => f).filter((f) => f !== "404.html").map((f) => `  <url><loc>${abs(f)}</loc><lastmod>${pageDate(f)}</lastmod></url>`).join("\n");
+  // 404·문의 남기기(ask.html, noindex)는 사이트맵에 넣지 않는다
+  const urls = PAGE_LIST.map(([f]) => f).filter((f) => f !== "404.html" && f !== ASK_FILE).map((f) => `  <url><loc>${abs(f)}</loc><lastmod>${pageDate(f)}</lastmod></url>`).join("\n");
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
   fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE.BASE_URL}/sitemap.xml\n`);
   // 도메인은 Cloudflare Worker 커스텀 도메인으로 붙였다(wrangler.toml).

@@ -37,6 +37,18 @@ export default {
       return Response.redirect(`https://${DOMAIN}/schedule.html${qs ? "?" + qs : ""}${hash ? "#" + hash : ""}`, 301);
     }
 
+    // 문의 남기기 /ask (2026-12-03) — 전화를 못 받았을 때 문자로 보내는 주소라 .html 없이 연다.
+    // 파일은 docs/ask.html. /ask.html·/ask/ 로 들어오면 /ask 로 한 번 301(canonical 도 /ask)
+    if (url.pathname === "/ask.html" || url.pathname === "/ask/") {
+      url.pathname = "/ask";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname === "/ask") {
+      const to = new URL(request.url);
+      to.pathname = "/ask.html";
+      return env.ASSETS.fetch(new Request(to, request));
+    }
+
     if (url.pathname === "/" || url.pathname.endsWith("/")) {
       const to = new URL(request.url);
       to.pathname += "index.html";
