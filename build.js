@@ -6,7 +6,7 @@
 //   index.html            홈
 //   courses.html          과정 안내 (교육 대상별 묶음)  +  course-<key>.html 과정별 상세 9개
 //   schedule.html         개강 일정 전체
-//   regions.html          지역별 안내                  +  region-<slug>.html 지역별 24개
+//   regions.html          지역별 안내                  +  region-<slug>.html 지역별(data.js REGIONS 수만큼)
 //   concerns.html         고민별 안내                  +  concern-<slug>.html 12개
 //   corporate.html        기업 맞춤 교육
 //   reviews.html          추천의 글 · 수강 후기 발췌
@@ -73,7 +73,8 @@ const VER = Date.now().toString(36); // 빌드마다 갱신 — CSS·JS 캐시 �
 const fee = (v) => (v == null ? "상담 시 안내" : v.toLocaleString("ko-KR") + "원");
 // 행의 수강료 — 본사 금액을 받기 전 지난 기수 기준으로 넣은 값(data.js feeEst)은 '(예정)'을 붙인다 (2026-12-02 사장님)
 const feeOf = (r) => fee(r.fee) + (r.fee != null && r.feeEst ? " (예정)" : "");
-const FEE_EST_NOTE = "수강료는 지난 기수 기준 예정 금액으로, 본사 확정 때 바뀔 수 있습니다.";
+// 본사 금액이 정해진 기수와 섞인 목록에서 모든 금액이 예정으로 읽히지 않게 '(예정)'이 붙은 줄만 가리킨다 (2026-12-09)
+const FEE_EST_NOTE = "금액 뒤에 ‘(예정)’이라고 적힌 기수는 지난 기수 금액을 옮겨 둔 것이라, 본사 금액이 나오면 달라질 수 있습니다.";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lines = (arr) => arr.map((t) => `<span class="ln">${esc(t)}</span>`).join(" ");
 const tl = (t) => (Array.isArray(t) ? lines(t) : esc(t)); // 제목: 배열이면 줄 단위, 문자열이면 그대로
@@ -148,6 +149,11 @@ function groupsOf(r) {
   return g;
 }
 const COURSE_ORDER = ["ceo", "dcc", "dcs", "lac", "ltm", "dylp", "hip", "tla", "youth"];
+// 지금 일정(SCHEDULE)에 있는 과정 — 홈 첫 화면·일정 페이지 설명문의 '○○ 과정의 개강 일정'에 쓴다. 일정에 없는 과정을 적지 않는다
+//   (2026-12-09 검토: 2027 상반기에는 리더십·프레젠테이션 기수가 없다)
+const SCHED_KINDS = COURSE_ORDER.filter((k) => SCHEDULE.some((x) => x.course === k));
+const KIND_LIST = SCHED_KINDS.map((k) => ({ ceo: "최고경영자 코스", dcc: "데일카네기 코스(DCC)", youth: "청소년 리더십 과정" })[k] || COURSES[k].name).join(", ");
+const KIND_CODES = SCHED_KINDS.map((k) => ({ ceo: "최고경영자 코스", dcc: "DCC", youth: "청소년 리더십 과정" })[k] || COURSES[k].code).join("·");
 const BRANCH_ORDER = ["hq", "gyeonggi", "daejeon", "jeonbuk", "daegu", "busan", "changwon", "gwangju", "ulsan"];
 const courseFile = (k) => `course-${k}.html`;
 const regionFile = (s) => `region-${s}.html`;
@@ -321,13 +327,22 @@ function liveFoot({ course = null, region = null, none }) {
 // 제목·설명문은 브라우저에서 바꿀 수 없으니 개강일이 지나면 다시 빌드해야 한다 (README '개강일이 지나면')
 function liveSub({ tmpl, none, region, courses = null, rows }) {
   const next = nextOf(rows);
+  // 날짜가 아직 없는 기수('3월 중')뿐이면 그 말을 그대로 쓴다 — '가장 빠른 개강은 문의 시 안내입니다'가 되지 않게(app.js 도 같다, 2026-12-09)
   const html = esc(tmpl)
     .replace("{N}", `<span data-n>${rows.length}</span>`)
-    .replace("{NEXT}", `<span data-next>${esc(nextLabel(next) || "문의 시 안내")}</span>`);
+    .replace("{NEXT}", `<span data-next>${esc(nextLabel(next) || (rows[0] && rows[0].open) || "문의 시 안내")}</span>`);
   return `<span data-live-sub data-region="${region}"${courses ? ` data-courses="${courses.join(" ")}"` : ""} data-none="${esc(none)}">${html}</span>`;
 }
 
 // 카드
+// 그 지역 최고경영자 코스의 기간 — 전북은 16주다(2026-12-09 본사 목록). 과정 소개·주제 글에 적힌 '12주'를 그 지역 페이지에서만 이 값으로 바꾼다
+const ceoWeeksOf = (slug) => { const x = SCHEDULE.find((r) => r.region === slug && r.course === "ceo" && /^\d+주$/.test(r.weeks || "")); return x ? x.weeks : "12주"; };
+const WEEK_TIMES = { "13주": "열세 번", "16주": "열여섯 번" }; // 글 속의 '열두 번'도 같이 바꾼다
+// 과정 소개 커리큘럼 아래 기간 안내 — 12주가 아닌 지역만 일정에서 읽어 적는다(옛 '지역에 따라 13주 또는 16주'는 지난 일정 기준, 2026-12-09 검토)
+const CEO_ODD = [...new Map(SCHEDULE.filter((x) => x.course === "ceo" && /^\d+주$/.test(x.weeks || "") && x.weeks !== "12주").map((x) => [x.region, x.weeks])).entries()];
+const CEO_WEEKS_NOTE = CEO_ODD.length ? `${CEO_ODD.map(([g, w]) => `${REGIONS[g].name} 기수는 ${w}`).join(", ")}로 운영합니다.` : "";
+const noteOf = (d) => String(d.curriculumNote || "").replace("{CEO_WEEKS}", CEO_WEEKS_NOTE).trim();
+const ceoWk = (s, slug) => { const w = ceoWeeksOf(slug); return String(s).split("12주").join(w).split("열두 번").join(WEEK_TIMES[w] || "열두 번"); };
 function courseCard(k, region = null) {
   const c = COURSES[k];
   const none = region ? `${REGIONS[region].name} 개강 일정은 문의 시 안내` : "개강 일정은 문의 시 안내";
@@ -335,7 +350,7 @@ function courseCard(k, region = null) {
         <span class="card-code">${esc(c.code)}</span>
         <h3>${esc(c.name)}</h3>
         <p>${esc(c.tag)}</p>
-        <dl class="card-meta"><div><dt>기간</dt><dd>${esc(c.duration)}</dd></div><div><dt>대상</dt><dd>${esc(c.target)}</dd></div></dl>
+        <dl class="card-meta"><div><dt>기간</dt><dd>${esc(k === "ceo" && region ? ceoWk(c.duration, region) : c.duration)}</dd></div><div><dt>대상</dt><dd>${esc(c.target)}</dd></div></dl>
         ${liveFoot({ course: k, region, none })}
       </a>`;
 }
@@ -386,17 +401,22 @@ function regionFacts(slug) {
   const all = SCHEDULE.filter((x) => x.region === slug);
   const act = all.filter(isActive);
   const courses = [...new Set(all.map((x) => x.course))];
-  const gi = all.filter((x) => x.gi).map((x) => +x.gi).filter((n) => !isNaN(n));
+  // 기수 번호는 과정마다 따로 매긴다 — 과정을 가리지 않고 가장 큰 번호를 쓰면 부산이 데일카네기 코스 116기(아직 개강 전)를
+  //   지역의 '가장 높은 기수'로 내세웠다(2026-12-09 검토). 최고경영자 코스(차세대 과정 제외) 번호를 먼저 쓰고, 문장에 과정 이름을 밝힌다
+  const giRows = all.filter((x) => x.gi && !isNaN(+x.gi));
+  const giPick = giRows.filter((x) => x.course === "ceo" && !x.variant);
+  const topRow = (giPick.length ? giPick : giRows).slice().sort((p, q) => +q.gi - +p.gi)[0];
   const sisters = Object.keys(REGIONS).filter((x) => x !== slug && REGIONS[x].branch === r.branch);
   const alum = ALUMNI.filter((a) => a.region === slug);
-  const feeEst = act.some((x) => x.feeEst);
+  const est = act.filter((x) => x.feeEst && x.fee != null);
   const fees = [...new Set(act.map((x) => x.fee).filter(Boolean))].sort((a, b) => a - b);
   const out = [];
-  if (gi.length) {
-    const top = Math.max(...gi);
+  if (topRow) {
+    const top = +topRow.gi;
+    const cn = topRow.course === "ceo" ? topRow.variant || "최고경영자 코스" : topRow.course === "dcc" ? "데일카네기 코스" : COURSES[topRow.course].name;
     out.push(top >= 5
-      ? `${r.name}에서 열린 기수 가운데 가장 높은 기수는 ${top}기입니다. 한 지역에서 기수 번호가 이만큼 쌓였다는 것은 그동안 같은 과정이 반복해서 열렸다는 뜻입니다.`
-      : `${r.name}은 기수 번호가 아직 ${top}기입니다. 이제 자리를 잡아 가는 지역이라 한 기수 인원이 적고, 그만큼 서로 이야기할 시간이 깁니다.`);
+      ? `${r.name} ${cn}${eun(cn)} 이번이 ${top}기입니다. 한 지역에서 기수 번호가 이만큼 쌓였다는 것은 그동안 같은 과정이 반복해서 열렸다는 뜻입니다.`
+      : `${r.name} ${cn}${eun(cn)} 아직 ${top}기입니다. 이제 자리를 잡아 가는 지역이라 한 기수 인원이 적고, 그만큼 서로 이야기할 시간이 깁니다.`);
   }
   if (courses.length) out.push(`${YEAR_LABEL} 일정에 올라온 ${r.name} 과정은 ${courses.map((k) => COURSES[k].name).join(", ")}입니다.`);
   out.push(`${r.name} 기수는 ${br.label}${iga(br.label)} 운영합니다.`);
@@ -406,7 +426,11 @@ function regionFacts(slug) {
   // 모집 중인 기수 가운데 수강료가 아직 없는 기수(서울 CEO 104기)가 섞여 있으면 이 문장을 쓰지 않는다 —
   //   '모집 중인 기수의 수강료는 770,000원'이라고 쓰면 청소년 과정 금액이 최고경영자 코스 금액처럼 읽힌다 (2026-11-17). 금액은 일정 목록의 줄마다 나온다
   if (fees.length && act.every((x) => x.fee != null)) out.push(fees.length === 1 ? `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}입니다.` : `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}부터 ${fee(fees[fees.length - 1])}까지입니다.`);
-  if (feeEst && fees.length && act.every((x) => x.fee != null)) out.push("지난 기수 기준 예정 금액이라 본사 확정 때 바뀔 수 있습니다.");
+  // 본사 금액이 정해진 기수와 섞여 있으면 예정인 기수만 짚는다 (2026-12-09)
+  //   첫 사이트의 같은 안내와 다른 문장으로 쓴다 (2026-12-09 검토)
+  if (est.length && fees.length && act.every((x) => x.fee != null)) out.push(est.length === act.length
+    ? "이 금액은 본사 발표 전이라 앞 기수 수강료를 그대로 가져온 것으로, 확정되면 달라질 수 있습니다."
+    : `이 가운데 ${est.map((x) => `${x.name}${x.gi ? ` ${x.gi}기` : ""}`).join(", ")} 금액은 본사 발표 전이라 앞 기수 수강료를 그대로 가져왔습니다.`);
   return out;
 }
 
@@ -603,6 +627,7 @@ const webPageLd = (name, desc, file) => ({ "@context": "https://schema.org", "@t
 function homeHero() {
   const fill = (s) => s
     .replace("{YEAR}", YEAR_LABEL)
+    .replace("{KINDS}", KIND_LIST)
     .replace("{REGIONS}", `<span data-live="regions">${LIVE.regions}</span>`)
     .replace("{COUNT}", `<span data-live="count">${LIVE.count}</span>`)
     .replace("{NEXT}", LIVE.next ? `가장 빠른 개강은 <span data-live="next">${nextLabel(LIVE.next)}</span>입니다.` : "");
@@ -938,7 +963,7 @@ function buildCourse(key) {
     <ol class="cur reveal">
       ${d.curriculum.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join("\n      ")}
     </ol>
-    ${d.curriculumNote ? `<p class="note">${esc(d.curriculumNote)}</p>` : ""}
+    ${noteOf(d) ? `<p class="note">${esc(noteOf(d))}</p>` : ""}
   </div>
 </section>
 ${d.perks ? `
@@ -991,7 +1016,8 @@ ${siblings.length ? `
 ${consultHtml({ course: c.name })}`;
   return layout({
     file: courseFile(key),
-    title: `${c.name}(${c.code}) | ${c.duration}`,
+    // 청소년 과정은 접수 중인 기수가 있으면 방학 이름과 지역을 앞세운다(개강 뒤 재빌드에서 빠진다) (2026-12-09)
+    title: key === "youth" && active.length ? `${c.name}(${c.code}) | ${youthSeason(active[0])} ${REGIONS[active[0].region].name} ${active[0].weeks}` : `${c.name}(${c.code}) | ${c.duration}`,
     // 청소년 과정 설명문은 따로 쓴다 — lead 로 시작하면 검색어(과정 이름)가 없고 '~합니다' 설명문이 된다(2026-11-17 검토).
     //   첫 사이트 youth.html 설명문과 낱말·순서가 겹치지 않게 썼다. 접수 중인 기수가 있으면 날짜·수강료, 없으면 상담 안내
     desc: key === "youth"
@@ -1061,7 +1087,7 @@ ${consultHtml()}`;
     file: "schedule.html", title: PREP ? `${YEAR_LABEL} 개강 일정 | ${NEXT_TERM} 다음 기수 대기` : `${YEAR_LABEL} 개강 일정 | 전국 지역별 데일카네기 과정 모집`,
     desc: PREP
       ? `데일카네기 개강 일정, ${YEAR_LABEL} ${ACTIVE.length ? "남은 기수와 지난 기수" : "기수 기록"}, ${NEXT_TERM} 다음 기수 대기 신청, 지역·교육 대상별 보기.`
-      : `데일카네기 최고경영자 코스·DCC·리더십·프레젠테이션 과정의 ${YEAR_LABEL} 전국 개강 일정. 지역과 교육 대상으로 골라 볼 수 있습니다.`,
+      : `데일카네기 ${KIND_CODES || "공개과정"}의 ${YEAR_LABEL} 전국 개강 일정. 지역과 교육 대상으로 골라 볼 수 있습니다.`,
     hero: heroSm({ trail, eyebrow: P.eyebrow, title: [`${YEAR_LABEL}`, "개강 일정"], sub: P.sub, extra: `<dl class="hero-meta"><div><dt>모집 중</dt><dd><span data-live="count">${LIVE.count}</span>개 기수</dd></div><div><dt>지역</dt><dd><span data-live="regions">${LIVE.regions}</span>개 지역</dd></div><div><dt>가장 빠른 개강</dt><dd><span data-live="next">${LIVE.next ? esc(nextLabel(LIVE.next)) : "문의"}</span></dd></div></dl>` }),
     body, trail, ld: [webPageLd(`${YEAR_LABEL} 개강 일정`, "데일카네기 전국 개강 일정", "schedule.html")],
   });
@@ -1092,7 +1118,7 @@ function buildRegions() {
 ${consultHtml()}`;
   return layout({
     file: "regions.html", title: "지역별 안내 | 서울·경기·부산·대구·대전·광주·울산 데일카네기 과정",
-    desc: "데일카네기 공개과정이 열리는 전국 24개 지역. 지역별 개강 일정과 담당 지사, 수료 후 동문 활동을 안내합니다.",
+    desc: `데일카네기 공개과정이 열리는 전국 ${Object.keys(REGIONS).length}개 지역. 지역별 개강 일정과 담당 지사, 수료 후 동문 활동을 안내합니다.`,
     hero: heroSm({ trail, eyebrow: P.eyebrow, title: P.title, sub: P.sub, extra: `<dl class="hero-meta"><div><dt>지역</dt><dd>${Object.keys(REGIONS).length}개</dd></div><div><dt>모집 중</dt><dd><span data-live="regions">${LIVE.regions}</span>개 지역 · <span data-live="count">${LIVE.count}</span>개 기수</dd></div></dl>` }),
     body, trail, ld: [webPageLd("지역별 안내", "데일카네기 지역별 과정 안내", "regions.html")],
   });
@@ -1130,7 +1156,7 @@ function buildRegion(slug) {
   const body = `<section class="sec sec-alt sec-tight" id="schedule">
   <div class="wrap">
     ${/* 개설 기록이 없으면 바로 아래 안내 문단이 같은 말을 하므로 sub를 비운다 */ ""}
-    ${secHead({ eyebrow: "Schedule", title: R(REGION.scheduleTitle, r.name), sub: active.length ? C.SCHEDULE_COPY.sub : rows.length ? R(REGION.subPast, r.name) + ` 다음 기수는 ${NEXT_TERM}로 예정돼 있으며, 일정은 신청 인원에 따라 정해집니다.` : "" })}
+    ${secHead({ eyebrow: "Schedule", title: R(REGION.scheduleTitle, r.name), sub: active.length ? C.SCHEDULE_COPY.sub : rows.length ? R(REGION.subPast, r.name) + (rows.some((x) => x.course === "youth") ? "" : ` 다음 기수는 ${NEXT_TERM}로 예정돼 있으며, 일정은 신청 인원에 따라 정해집니다.`) : "" })}
     ${!active.length && rows.length ? `<p class="sec-link reveal"><a href="next-cohort.html">${esc(NEXT_TERM)} 다음 기수 사전 안내 →</a></p>` : ""}
     ${active.length ? cohortNote(rows, { all: true }) : ""}
     ${rows.length ? schedListHtml(rows) : `<p class="sch-empty reveal">${esc(R(hasHistory ? REGION.waitingPast : REGION.waiting, r.name))} <a href="#consult">상담 신청하기</a></p>`}
@@ -1220,8 +1246,9 @@ ${consultHtml({ region: r.name })}`;
       active.length
         // '모집 중' 앞에는 지금 접수 중인 기수의 과정만 적는다 — 이미 개강한 과정까지 붙이면 그 과정도 모집 중으로 읽힌다
         ? `${r.name} 데일카네기 ${COURSE_ORDER.filter((k) => active.some((x) => x.course === k)).map((k) => COURSES[k].code).join("·")} ${termPrefix(active)}${active.length}개 기수 모집 중${next ? `, 가장 빠른 개강 ${next.open}` : ""}.`
-        : hasRows
-          ? `${r.name}에서 열렸던 데일카네기 ${courses.map((k) => COURSES[k].code).join("·")} 과정, ${NEXT_TERM} 다음 기수 대기 접수.`
+        // 청소년 과정은 '다음 기수 NEXT_TERM 대기'에 넣지 않는다 — 다음 방학 일정은 받은 적이 없다 (2026-12-09 검토)
+        : hasRows && courses.some((k) => k !== "youth")
+          ? `${r.name}에서 열렸던 데일카네기 ${courses.filter((k) => k !== "youth").map((k) => COURSES[k].code).join("·")} 과정, ${NEXT_TERM} 다음 기수 대기 접수.`
           : `${r.name} 지역 데일카네기 과정 개설 문의와 가까운 지역 기수 안내.`,
       `담당 ${br.label}.`,
       mine.length ? `${r.name} 동문회 활동(${mine[0].acts.slice(0, 3).join("·")})까지 안내합니다.` : "수강료와 등록 절차를 안내합니다.",
@@ -1233,7 +1260,7 @@ ${consultHtml({ region: r.name })}`;
       {
         "@context": "https://schema.org", "@type": "EducationalOrganization",
         name: br.label.startsWith("데일카네기") ? br.label : `데일카네기 ${br.label}`, parentOrganization: { "@type": "Organization", name: "데일카네기코리아" },
-        // 같은 지사가 24개 지역 페이지에서 저마다 다른 url 을 가진 별개 조직으로 선언되면 안 된다.
+        // 같은 지사가 여러 지역 페이지에서 저마다 다른 url 을 가진 별개 조직으로 선언되면 안 된다.
         // @id 를 지사마다 하나로 고정하고 담당 지역 전체를 areaServed 에 넣는다
         ...(SITE.BASE_URL ? { "@id": `${abs("regions.html")}#branch-${r.branch}`, url: abs("regions.html") } : {}),
         areaServed: Object.keys(REGIONS).filter((s) => REGIONS[s].branch === r.branch)
@@ -1696,6 +1723,10 @@ function buildCombo(slug, t) {
   const nearRows = active.length ? [] : SCHEDULE.filter((x) => near.includes(x.region) && t.courses.includes(x.course) && isActive(x)).sort(byOpen);
   const mine = ALUMNI.filter((a) => a.region === slug);
   const allRows = SCHEDULE.filter((x) => x.region === slug); // 주제와 무관하게 그 지역 전체 이력
+  // 그 칸의 머리 — 접수 중인 기수가 있을 때 '열렸던·진행된 기수'라 쓰면 틀린 말이 된다 (2026-12-09 검토)
+  const histHead = allRows.some(isActive)
+    ? { eyebrow: "This term", title: [`${r.name}`, `${YEAR_LABEL} 전체 일정`], sub: `${r.name}의 ${YEAR_LABEL} 기수 전체입니다.${allRows.some((x) => !isActive(x)) ? " 이미 개강한 기수도 함께 있습니다." : ""}` }
+    : { eyebrow: "History", title: [`${r.name}에서`, "열렸던 기수"], sub: `${r.name}에서 진행된 기수입니다.` };
   const trail = [HOME, ["주제별 안내", "topics.html"], [t.kw, topicFile(t)], [r.name, null]];
   const preset = t.courses[0] === "corporate" ? { course: "기업 맞춤 교육", region: r.name } : { course: COURSES[t.courses[0]].name, region: r.name };
   const subNone = `${R(t.regionLead, r.name)} 지금 이 주제로 열린 기수는 없지만 상담은 받고 있습니다.`;
@@ -1707,8 +1738,8 @@ function buildCombo(slug, t) {
   <div class="wrap narrow prose reveal">
     <p class="eyebrow">${esc(r.name)}</p>
     <h2 class="h-lg">${esc(name)}${eul(name)} 찾으셨다면</h2>
-    <p>${esc(R(t.regionNote, r.name))}</p>
-    <p>${esc(t.intent[0])}</p>
+    <p>${esc(ceoWk(R(t.regionNote, r.name), slug))}</p>
+    <p>${esc(ceoWk(t.intent[0], slug))}</p>
   </div>
 </section>
 
@@ -1753,7 +1784,7 @@ function buildCombo(slug, t) {
 ${allRows.length ? `
 <section class="sec">
   <div class="wrap">
-    ${secHead({ eyebrow: "History", title: [`${r.name}에서`, "열렸던 기수"], sub: `${r.name}에서 진행된 기수입니다. 지난 기수도 함께 있습니다.` })}
+    ${secHead(histHead)}
     ${schedListHtml(allRows)}
   </div>
 </section>` : ""}
@@ -1761,8 +1792,8 @@ ${allRows.length ? `
 <section class="sec${allRows.length ? " sec-alt" : ""}">
   <div class="wrap narrow prose reveal">
     <h2 class="h-lg">${esc(t.body[0].h)}</h2>
-    ${t.body[0].p.map((p) => `<p>${esc(p)}</p>`).join("\n    ")}
-    ${t.limit ? `<div class="callout"><strong>교육으로 풀리지 않는 부분</strong><p>${esc(t.limit)}</p></div>` : ""}
+    ${t.body[0].p.map((p) => `<p>${esc(ceoWk(p, slug))}</p>`).join("\n    ")}
+    ${t.limit ? `<div class="callout"><strong>교육으로 풀리지 않는 부분</strong><p>${esc(ceoWk(t.limit, slug))}</p></div>` : ""}
     <p class="sec-link"><a href="${topicFile(t)}">${esc(t.kw)} 전체 안내 보기 →</a></p>
   </div>
 </section>
@@ -1880,18 +1911,20 @@ const NEXT_OPTION = `${NEXT_TERM} 과정 사전 안내`;
 const CAMP_OPTION = "청소년 리더십·소통 캠프";
 
 // ------------------------------------------------------------
-// 청소년 과정(카네기 청소년 리더십 과정) 모집 안내 — 2026-11-17 본사 안내문 기준. 사실은 data.js SCHEDULE 의 youth 줄에서 읽는다
+// 청소년 과정(카네기 청소년 리더십 과정) 모집 안내 — 2026-11-17 본사 안내문, 2026-12-09 새 모집 안내 기준. 사실은 data.js SCHEDULE 의 youth 줄에서 읽는다
 //   ⚠ 이 사이트는 강의장 이름·주소를 쓰지 않는다 — 장소는 지역 이름과 담당 지사까지만(README)
 //   ⚠ 수료일은 표기하지 않는 것이 규칙이지만 이틀 과정은 교육일 전체가 일정이라 "12.28~12.29"로 적는다(schedRow 와 같음)
 // ------------------------------------------------------------
 const youthOpenRows = () => ACTIVE.filter((x) => x.course === "youth");
 const yDay = (x, last) => { const a = String(x.day || "").split("·"); return last ? a[a.length - 1] : a[0]; };
-// "12월 28일(월)~29일(화)"
+// "1월 18일(월)~19일(화)"
 const youthDatesLong = (x) => {
   const [om, od] = x.open.split(".").map(Number), [cm, cd] = x.close.split(".").map(Number);
   return `${om}월 ${od}일(${yDay(x)})~${cm === om ? "" : cm + "월 "}${cd}일(${yDay(x, true)})`;
 };
-const youthSeason = (x) => { const m = Number(x.open.split(".")[0]); return `${new Date(schedDate(x.open)).getUTCFullYear() - (m <= 2 ? 1 : 0)} ${m === 12 || m <= 2 ? "겨울방학" : m === 7 || m === 8 ? "여름방학" : "방학"}`; };
+// 방학 이름 앞의 해는 개강하는 해 — 2027.01.18 과정은 "2027 겨울방학"(2026-12-09 본사 새 포스터 표기).
+//   12-02 에는 학년도로 세어 앞 해를 썼는데, 모집 안내의 일정 칸이 이 해를 그대로 읽어 "2026년 1월 18일"로 올라가 있었다
+const youthSeason = (x) => { const m = Number(x.open.split(".")[0]); return `${new Date(schedDate(x.open)).getUTCFullYear()} ${m === 12 || m <= 2 ? "겨울방학" : m === 7 || m === 8 ? "여름방학" : "방학"}`; };
 const feeMan = (v) => (v % 10000 === 0 ? `${(v / 10000).toLocaleString("ko-KR")}만 원` : fee(v));
 // content-extra.js YOUTH_CAMP 의 토큰을 접수 중인 첫 청소년 기수 값으로 바꾼다
 const youthFill = (s, x) => String(s)
@@ -1911,8 +1944,9 @@ function youthAdmission(x) {
   const br = BRANCH[REGIONS[x.region].branch];
   return [
     ["일정", `${youthSeason(x).split(" ")[0]}년 ${youthDatesLong(x)} · ${x.weeks}`],
-    ...(x.time ? [["시간", `이틀 모두 ${x.time}${x.hours ? ` · 총 ${x.hours}시간` : ""}`]] : []),
-    ["대상", `${COURSES.youth.target}${x.quota ? ` · 반 정원 ${x.quota}명(정원이 차면 마감)` : ""}`],
+    ...(x.time ? [["시간", `이틀 모두 ${x.time}${x.hours ? ` · ${x.hours % 2 === 0 && x.weeks === "2일" ? `하루 ${x.hours / 2}시간, ` : ""}총 ${x.hours}시간` : ""}`]] : []),
+    ...(x.commute ? [["수업 방식", "통학형 (숙박 없이 이틀 모두 집에서 오갑니다)"]] : []),
+    ["대상", `${COURSES.youth.target}${x.quota ? ` · 정원 ${x.quota}명(정원이 차면 마감)` : ""}`],
     // 장소 칸에 지사 이름을 같이 쓰면 강의장 이름처럼 읽힌다(검토 지적) — 지역만 적고 담당 지사는 따로
     ["장소", `${REGIONS[x.region].name} (자세한 장소는 접수하실 때 안내)`],
     ["담당", br.label],
@@ -1949,7 +1983,12 @@ function youthAdmissionSec({ alt = false } = {}) {
 
 function buildNextCohort() {
   const N = NEXT_COHORT;
-  const past = SCHEDULE.filter((r) => !isActive(r));
+  const past = SCHEDULE.filter((r) => !isActive(r) && r.course !== "youth"); // 청소년 과정은 '다음 기수 NEXT_TERM' 안내에 넣지 않는다 (2026-12-09 검토)
+  // 새 학기 일정이 막 들어와 개강한 기수가 하나도 없을 때(2026-12 — 2027 상반기)는 '올해 기수는 시작했습니다'가 틀린 말이 되고
+  //   '개강한 기수' 칸이 비어 나온다 — 머리 문장을 바꾸고(titleNone·subNone) 그 칸은 내지 않는다 (2026-12-09)
+  //   머리 문장은 개강한 기수가 접수 중인 기수보다 많아질 때(PREP)까지 '지금 모집 중'으로 둔다 — 스물일곱 중 두셋만 개강한 1월에 '올해 기수는 시작했습니다'가 되지 않게
+  const none = !past.length;
+  const heroTitle = (PREP ? N.title : N.titleNone).map(nx), heroSub = nx(PREP ? N.sub : N.subNone);
   const trail = [HOME, ["개강 일정", "schedule.html"], ["다음 기수 사전 안내", null]];
   const body = `<section class="sec">
   <div class="wrap narrow prose reveal">
@@ -1971,17 +2010,17 @@ function buildNextCohort() {
 ${ACTIVE.length ? `
 <section class="sec" id="open">
   <div class="wrap">
-    ${secHead({ eyebrow: "Still open", title: "아직 접수 중인 기수", sub: "올해 시작하고 싶으시면 먼저 확인해 보세요. 신청 상황에 따라 일찍 마감되거나 일정이 바뀔 수 있습니다." })}
+    ${secHead({ eyebrow: "Still open", title: `${none ? "지금" : "아직"} 접수 중인 기수`, sub: "기다리지 않고 바로 시작하실 수 있는 기수입니다. 신청 상황에 따라 일찍 마감되거나 일정이 바뀔 수 있습니다." })}
     ${schedListHtml(ACTIVE)}
   </div>
 </section>` : ""}
 
-<section class="sec${ACTIVE.length ? " sec-alt" : ""}">
+${none ? "" : `<section class="sec${ACTIVE.length ? " sec-alt" : ""}">
   <div class="wrap">
     ${secHead({ eyebrow: "Started", title: `${YEAR_LABEL} 개강한 기수`, sub: `이미 수업을 시작했거나 마친 기수입니다. 같은 지역의 다음 기수는 ${NEXT_TERM}에 열릴 예정입니다.` })}
     ${schedListHtml(past)}
   </div>
-</section>
+</section>`}
 
 <section class="sec sec-alt" id="faq">
   <div class="wrap narrow">
@@ -1995,10 +2034,10 @@ ${consultHtml({ course: NEXT_OPTION })}`;
   return layout({
     file: "next-cohort.html",
     title: `${NEXT_TERM} 다음 기수 사전 안내 | 최고경영자 코스`,
-    desc: `데일카네기 최고경영자 코스 다음 기수 ${NEXT_TERM} 예정, 개강 지난 지역 대기 신청, 지역별 일정 상담 안내, 올해 접수 중인 기수.`,
-    hero: heroSm({ trail, badge: NEXT_TERM, eyebrow: N.eyebrow, title: N.title.map(nx), sub: nx(N.sub), actions: [["사전 안내 신청", "#consult", true], ["접수 중인 기수", ACTIVE.length ? "#open" : "schedule.html"]] }),
+    desc: `데일카네기 최고경영자 코스 다음 기수 ${NEXT_TERM} 예정, ${none ? "" : "개강 지난 지역 "}대기 신청, 지역별 일정 상담 안내${ACTIVE.length ? `, ${YEAR_LABEL} 접수 중인 기수` : ""}.`,
+    hero: heroSm({ trail, badge: NEXT_TERM, eyebrow: N.eyebrow, title: heroTitle, sub: heroSub, actions: [["사전 안내 신청", "#consult", true], ["접수 중인 기수", ACTIVE.length ? "#open" : "schedule.html"]] }),
     body, trail,
-    ld: [webPageLd(`${NEXT_TERM} 다음 기수 사전 안내`, nx(N.sub), "next-cohort.html"),
+    ld: [webPageLd(`${NEXT_TERM} 다음 기수 사전 안내`, heroSub, "next-cohort.html"),
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: N.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: nx(a) } })) }],
   });
 }
@@ -2007,16 +2046,20 @@ function buildYouthCamp() {
   const Y = YOUTH_CAMP;
   const c = COURSES.youth;
   const trail = [HOME, ["과정 안내", "courses.html"], [c.name, courseFile("youth")], ["리더십 캠프", null]];
-  // 2026-11-17 본사 안내문(서울 12.28~12.29, 초6~고1, 2일 총 16시간, 77만 원) — 접수 중인 청소년 기수가 있으면 날짜·수강료를 쓰고,
+  // 2026-11-17 본사 안내문·2026-12-09 새 모집 안내(2027 겨울방학 서울 01.18~01.19, 초6~고1, 통학형 2일 총 16시간, 77만 원) — 접수 중인 청소년 기수가 있으면 날짜·수강료를 쓰고,
   //   개강 뒤 빌드에서는 YOUTH_CAMP 의 closed 문장으로 돌아간다. 토큰은 youthPick() 이 채운다
   const youthOpen = youthOpenRows();
-  const faq = Y.faq.map(([q, a, closed]) => [q, youthPick(a, closed)]);
+  // 이름이 '캠프'라 숙박을 묻는다 — 통학형으로 확정된 기수가 접수 중일 때만 답을 붙인다(세 번째 질문 '언제, 어디서' 바로 뒤)
+  const stay = youthOpen.find((x) => x.commute && x.time);
+  const faq = Y.faq.flatMap(([q, a, closed], i) => [[q, youthPick(a, closed)], ...(i === 2 && stay ? [[Y.faqStay[0], youthFill(Y.faqStay[1], stay)]] : [])]);
+  // 겨울방학 과정이 접수 중이면 새 학년 앞이라는 말을 소개에 붙인다
+  const winter = youthOpen.some((x) => /겨울/.test(youthSeason(x)));
   const body = `<section class="sec">
   <div class="wrap split">
     <div class="prose reveal">
       <p class="eyebrow">About the camp</p>
       <h2 class="h-lg">${tl(["설명보다", "해 보는 시간이 긴 캠프"])}</h2>
-      ${Y.intro.map((p) => `<p>${esc(p)}</p>`).join("\n      ")}
+      ${[...Y.intro, ...(winter ? [Y.introWinter] : [])].map((p) => `<p>${esc(p)}</p>`).join("\n      ")}
     </div>
     <figure class="split-fig reveal">
       <img src="assets/class-009.jpg" alt="발표 실습 장면" loading="lazy" decoding="async">
@@ -2092,7 +2135,8 @@ ${youthAdmissionSec({ alt: true })}
 ${consultHtml({ course: CAMP_OPTION })}`;
   return layout({
     file: "youth-leadership-camp.html",
-    title: "청소년 리더십 캠프 | 방학 2일 소통·발표 과정",
+    // 접수 중인 기수가 있으면 그 방학 이름을 쓴다(개강 뒤 재빌드에서 빠진다)
+    title: `청소년 리더십 캠프 | ${youthOpen.length ? youthSeason(youthOpen[0]) : "방학"} 2일 소통·발표 과정`,
     // 접수 중인 기수가 있으면 날짜·수강료를 적는다 — 개강 뒤 재빌드에서 빠진다 (설명문은 80자 안팎, 명사로 끊어서)
     desc: youthOpen.length
       ? `청소년 리더십 캠프, 초6~고1 대상, ${youthOpen.map((x) => `${youthSeason(x).split(" ")[1]} ${x.open}~${x.close} ${REGIONS[x.region].name}`).join("·")} 2일 16시간${youthOpen[0].fee != null ? `, 수강료 ${feeMan(youthOpen[0].fee)}` : ""}, 학교·단체 캠프 상담.`

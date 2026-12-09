@@ -65,19 +65,21 @@ for (const t of ["2026-12-02", "2027-01-10", "2027-03-01", "2027-05-01", "2027-0
   }
 }
 
-// ── 5. 오늘 기준 기대값 (2026-12-02 본사 2027 상반기 일정 24개 + 서울 청소년 01.18)
+// ── 5. 오늘 기준 기대값 (2026-12-09 본사 목록 22개 과정 + 그 목록에 아직 없는 상주·서울 DCC·이천여주양평·포항·구미 5개)
 console.log("5. 오늘 기준 표본");
 {
-  const ref = day("2026-12-02");
+  const ref = day("2026-12-09");
   const jinju = SCHEDULE.find((r) => r.name === "진주 CEO");
   check(iso(D.closeDate(jinju, ref)) === "2027-05-31", `진주 수료일 ${iso(D.closeDate(jinju, ref))} (기대 2027-05-31)`);
   check(D.schedStatus(jinju, ref) === "open", `진주 상태 ${D.schedStatus(jinju, ref)} (기대 open)`);
   const youth = SCHEDULE.find((r) => r.course === "youth");
   check(iso(D.schedDate(youth.open, ref)) === "2027-01-18", `청소년 개강 ${iso(D.schedDate(youth.open, ref))} (기대 2027-01-18)`);
+  const jb = SCHEDULE.find((r) => r.name === "전북 CEO"); // 16주 과정
+  check(iso(D.closeDate(jb, ref)) === "2027-06-17", `전북 CEO 수료일 ${iso(D.closeDate(jb, ref))} (기대 2027-06-17)`);
   const active = SCHEDULE.filter((r) => D.isActive(r, ref));
   const regions = new Set(active.map((r) => r.region)).size;
   console.log(`   모집 중 ${active.length}개 기수 · ${regions}개 지역`);
-  check(active.length === 25, `모집 기수 ${active.length} (기대 25)`);
+  check(active.length === 27, `모집 기수 ${active.length} (기대 27)`);
   check(regions === 22, `모집 지역 ${regions} (기대 22)`);
 }
 

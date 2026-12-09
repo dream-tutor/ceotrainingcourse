@@ -180,7 +180,7 @@
       if (!mine.length) { el.textContent = el.dataset.none || ""; return; }
       const n = $("[data-n]", el), nx = $("[data-next]", el), s = soonest(mine);
       if (n) n.textContent = mine.length;
-      if (nx) nx.textContent = s ? `${s.d}(${s.w})` : "문의 시 안내";
+      if (nx) nx.textContent = s ? `${s.d}(${s.w})` : mine[0].d || "문의 시 안내";
     });
 
     // 카드 아래 '모집 현황' 줄 — 과정별/지역별로 좁혀서 센다

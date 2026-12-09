@@ -1,12 +1,12 @@
 # 데일카네기 두 번째 사이트 (site2)
 
 첫 사이트(`../site`, leadershipcourse.co.kr)와 **같은 데이터를 쓰되 문장과 디자인은 다른** 두 번째 홍보 사이트.
-462개 페이지를 정적으로 생성한다(사이트맵은 404 를 뺀 461장).
+514개 페이지를 정적으로 생성한다(사이트맵은 404 와 ask 를 뺀 512장).
 
 ## 쓰는 법
 
 ```bash
-node build.js        # docs/ 에 462개 페이지 생성
+node build.js        # docs/ 에 514개 페이지 생성
 node serve.js        # http://localhost:4173 미리보기 (PORT 로 바꿀 수 있다)
 node make-og.js      # 공유 카드(assets/og.png) 다시 뽑기 — src/og.html 을 고쳤을 때만
 ```
@@ -39,7 +39,7 @@ npx wrangler deploy          # wrangler.toml 의 [assets] directory=./docs 를 �
   사이트맵·RSS 에서 빼고(404 와 같은 자리) 다른 페이지에서 링크하지 않는다. 상담 폼은 `consultHtml()` 결과를 그대로 쓰되 팝업(dialog)을
   펼친 `div#consult` 로 바꾸고 닫기 단추·안내 문구 칸·동의 안내의 '전화 상담은 그대로' 문장만 뺀다(칸·전송은 같다 — consultHtml 을 고치면
   buildAsk 의 바꿔치기가 맞는지 볼 것, 못 찾으면 빌드가 멈춘다). 전화 띠(`.float`)는 그 장 `<style>` 로만 숨긴다.
-- `rss.xml`(네이버 서치어드바이저 제출용)은 조합 페이지와 404 를 뺀 77장이다. 날짜는 공개일로 고정했다 —
+- `rss.xml`(네이버 서치어드바이저 제출용)은 조합 페이지와 404·ask 를 뺀 80장이다. 날짜는 공개일로 고정했다 —
   빌드 날짜를 넣으면 빌드할 때마다 모든 글이 새 글처럼 보인다. 새 페이지를 더하면 `RSS_DATES` 에 그 파일만 그날 날짜로 적는다.
 - `src/worker.js` 는 **http 로 들어온 요청**과 대표 도메인이 아닌 호스트(www 등)를 https 대표 주소로 301 한다(2026-09-29).
 - `/index.html` 직접 요청은 `/` 로 301 한다(2026-09-30, 스쿨링트립과 같음) — 홈 canonical·sitemap 이 `/` 라서. 다른 `.html` 주소는 그대로 200 이다.
@@ -58,24 +58,24 @@ JSON-LD `dateModified`·사이트맵 `lastmod`·푸터 '정보 업데이트'는 
 파일 이름을 시드로 그 달 안의 고정 날짜(1~28일, 아직 안 왔으면 지난달 같은 날, 공개일 09-22보다 앞서지 않음).
 빌드 날짜를 넣지 말 것. 다시 빌드할 때마다 전 페이지가 한꺼번에 '수정됨'이 된다(2026-09-29 점검).
 
-## 페이지 구성 (462개)
+## 페이지 구성 (514개)
 
 | 묶음 | 수 | 파일 |
 |---|---|---|
-| 단독 | 11 | index, courses, schedule, regions, concerns, topics, corporate, reviews, about, faq, 404 |
+| 단독 | 12 | index, courses, schedule, regions, concerns, topics, corporate, reviews, about, faq, 404, ask(문의 남기기 — 2026-12-03 추가) |
 | 사전 안내·캠프 | 2 | next-cohort(다음 기수 사전 안내), youth-leadership-camp(청소년 리더십 캠프) — 2026-10-15 추가 |
 | 과정 상세 | 9 | `course-<key>.html` |
-| 지역 | 24 | `region-<slug>.html` |
+| 지역 | 27 | `region-<slug>.html` |
 | 고민별 | 12 | `concern-<slug>.html` |
 | 검색 주제 허브 | 20 | `topic-<slug>.html` |
-| 지역 × 주제 | 384 | `<region>-<topic>.html` (조합 주제 16 × 지역 24) |
+| 지역 × 주제 | 432 | `<region>-<topic>.html` (조합 주제 16 × 지역 27) |
 
 검색 주제는 2단이다. 1단 허브(`topic-*.html`)가 전국 기준으로 그 키워드를 설명하고,
 2단 조합(`<region>-<topic>.html`)이 같은 키워드를 그 지역의 실제 데이터와 붙인다.
 
 **조합 페이지가 얇아지지 않게 하는 것이 이 구조의 핵심이다.** 지역마다 실제로 다른 값
 (개설 이력, 최고 기수 번호, 지사 관할 지역, 동문회 활동, 수강료 범위)을
-`regionFacts()`가 문장으로 만들어 본문에 싣는다. 이것을 빼면 같은 주제의 24개 지역 페이지가
+`regionFacts()`가 문장으로 만들어 본문에 싣는다. 이것을 빼면 같은 주제의 27개 지역 페이지가
 서로 베낀 문서가 되어 검색엔진이 doorway page로 본다.
 
 현재 수치 (`node test-similar.js`로 확인):
@@ -164,7 +164,7 @@ node build.js && node test-dates.js && node test-pages.js && node test-console.j
 |---|---|
 | `test-dates.js` | 개강·수료일 연도 해석. 빌드 날짜를 24개로 바꿔 가며 미개강 기수가 '종료'로 찍히지 않는지 |
 | `test-pages.js` | 깨진 내부 링크·이미지, id 중복, 페이지당 h1 개수, 템플릿 자국(`undefined`·`{R}`), `#앵커` 유효성, title·description·h1이 페이지마다 다른지, title 60자 초과, 화면 글자에 전화번호 노출, 페이지당 tel 링크 2개 이상, `rss.xml` 링크가 실제 페이지로 이어지는지·중복·날짜 |
-| `test-console.js` | 462개 페이지를 헤드리스 크롬으로 열어 콘솔 오류·예외 수집 (크롬이 설치돼 있어야 한다). 60개마다 크롬을 새로 띄운다 — 탭 하나로 다 돌면 `ERR_INSUFFICIENT_RESOURCES` 가 난다 |
+| `test-console.js` | 514개 페이지를 헤드리스 크롬으로 열어 콘솔 오류·예외 수집 (크롬이 설치돼 있어야 한다). 60개마다 크롬을 새로 띄운다 — 탭 하나로 다 돌면 `ERR_INSUFFICIENT_RESOURCES` 가 난다 |
 | `test-similar.js` | 지역×주제 조합 페이지끼리 얼마나 겹치는지 (위 '페이지 구성' 참고) |
 
 마지막 것이 특히 중요하다. 빌드는 멀쩡히 통과하는데 브라우저에서만 터지는 오류가 있고,

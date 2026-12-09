@@ -19,7 +19,7 @@ const HERO = [
     badge: "{YEAR} 모집",
     eyebrow: "전국 {REGIONS}개 지역 · {COUNT}개 기수 접수 중",
     title: ["우리 지역에서 열리는", "다음 기수를 확인하세요."],
-    sub: "최고경영자 코스, 데일카네기 코스(DCC), 리더십·프레젠테이션 과정의 개강 일정입니다. {NEXT} 접수는 개강 일주일 전에 마감합니다.",
+    sub: "{KINDS}의 개강 일정입니다. {NEXT} 접수는 개강 일주일 전에 마감합니다.", // {KINDS}: 지금 일정에 있는 과정(build.js KIND_LIST)
     cta: { label: "개강 일정 보기", href: "#schedule" },
     cta2: { label: "상담 신청", href: "#consult" },
   },
