@@ -110,6 +110,8 @@ const TODAY = isoDay(TODAY_KST);
 //   빌드 날짜를 그대로 쓰면 다시 빌드할 때마다 모든 페이지가 한꺼번에 '수정됨'이 된다(2026-09-29 점검).
 //   이번 달 안의 고정 날짜(1~28일), 아직 오지 않았으면 지난달 같은 날. 공개일(2026-09-22)보다 앞서지 않는다.
 //   JSON-LD dateModified · 사이트맵 lastmod · 푸터 '정보 업데이트' 가 모두 이 값을 쓴다
+//   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16). 답 한 문장만 함께 바뀐 지역 페이지는 넣지 않는다
+const EDITED = { "course-ceo.html": "2026-12-16", "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": "2026-12-16" };
 const LAUNCH_DAY = Date.UTC(2026, 8, 22);
 const seedHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); };
 function pageDate(file) {
@@ -117,7 +119,7 @@ function pageDate(file) {
   const d = new Date(TODAY_KST);
   let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1 + off);
   if (t > TODAY_KST) t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1 + off);
-  return isoDay(Math.max(t, LAUNCH_DAY));
+  return [isoDay(Math.max(t, LAUNCH_DAY)), EDITED[file] || ""].sort().pop();
 }
 const ST_LABEL = { open: "접수 중", soon: "마감 임박", past: "개강 완료", done: "종료", tba: "일정 문의" };
 const isActive = (r) => D.isActive(r, TODAY_KST);
@@ -341,6 +343,9 @@ const WEEK_TIMES = { "13주": "열세 번", "16주": "열여섯 번" }; // 글 �
 // 과정 소개 커리큘럼 아래 기간 안내 — 12주가 아닌 지역만 일정에서 읽어 적는다(옛 '지역에 따라 13주 또는 16주'는 지난 일정 기준, 2026-12-09 검토)
 const CEO_ODD = [...new Map(SCHEDULE.filter((x) => x.course === "ceo" && /^\d+주$/.test(x.weeks || "") && x.weeks !== "12주").map((x) => [x.region, x.weeks])).entries()];
 const CEO_WEEKS_NOTE = CEO_ODD.length ? `${CEO_ODD.map(([g, w]) => `${REGIONS[g].name} 기수는 ${w}`).join(", ")}로 운영합니다.` : "";
+// 자주 묻는 질문의 {WEEKS} — 두 과정의 기간 한 줄도 일정에서 읽는다 (2026-12-16)
+const DCC_WEEKS_SAID = [...new Set(SCHEDULE.filter((x) => x.course === "dcc" && /^\d+주$/.test(x.weeks || "")).map((x) => x.weeks))].sort().join(" 또는 ") || "8주";
+const WEEKS_LINE = `기간은 데일카네기 코스가 ${DCC_WEEKS_SAID}, 최고경영자 코스가 12주${CEO_ODD.length ? `이고 ${CEO_ODD.map(([g, w]) => `${REGIONS[g].name} 기수만 ${w}`).join(", ")}` : ""}입니다.`;
 const noteOf = (d) => String(d.curriculumNote || "").replace("{CEO_WEEKS}", CEO_WEEKS_NOTE).trim();
 const ceoWk = (s, slug) => { const w = ceoWeeksOf(slug); return String(s).split("12주").join(w).split("열두 번").join(WEEK_TIMES[w] || "열두 번"); };
 function courseCard(k, region = null) {
@@ -446,6 +451,8 @@ function topicCard(t, region = null) {
 }
 const relatedCards = (keys) => keys.map((k) => (k === "corporate" ? corpCard() : courseCard(k))).join("\n      ");
 const faqItem = (q, a, n, open = false) => `<details class="qa"${open ? " open" : ""}><summary><span class="qa-no">Q${String(n).padStart(2, "0")}</span><span class="qa-q">${esc(q)}</span>${IC.plus}</summary><div class="qa-a"><p>${esc(a)}</p></div></details>`;
+// 답의 {WEEKS} 는 일정에서 채운다 — 화면과 구조화 데이터가 같은 글을 쓰게 여기서 한 번에 바꾼다 (2026-12-16)
+for (const g of C.FAQ) g.items = g.items.map(([q, a]) => [q, a.replace("{WEEKS}", WEEKS_LINE)]);
 const FAQ_FLAT = C.FAQ.flatMap((g) => g.items);
 
 // 상담 신청 — 입력 항목·동의 방식은 첫 사이트와 같게 맞춘다 (같은 접수 시트(GAS)로 들어가기 때문)
@@ -850,7 +857,7 @@ function storyHtml() {
 function homeFaqHtml() {
   const tabs = C.FAQ.map((g, i) => `<button type="button" role="tab" id="faqTab${i}" aria-controls="faqPanel${i}" aria-selected="${i === 0}" class="pill${i === 0 ? " is-on" : ""}"${i === 0 ? "" : ' tabindex="-1"'}>${g.tab}</button>`).join("");
   let n = 0;
-  // 홈에는 묶음마다 앞 2개만 — 같은 Q&A 15쌍을 faq.html과 통째로 중복 출력하지 않는다
+  // 홈에는 묶음마다 앞 2개만 — 같은 질문 답을 faq.html과 통째로 중복 출력하지 않는다
   const panels = C.FAQ.map((g, i) => `<div role="tabpanel" id="faqPanel${i}" aria-labelledby="faqTab${i}" class="faq-panel"${i === 0 ? "" : " hidden"}>
         ${g.items.slice(0, 2).map(([q, a], k) => { n += 1; return faqItem(q, a, n, i === 0 && k === 0); }).join("\n        ")}
         ${g.items.length > 2 ? `<p class="faq-rest"><a href="faq.html#faq-${i}">${esc(g.tab)} 질문 ${g.items.length}개 전체 보기 →</a></p>` : ""}
@@ -959,9 +966,9 @@ function buildCourse(key) {
 
 <section class="sec sec-alt">
   <div class="wrap">
-    ${secHead({ eyebrow: "Curriculum", title: "교육 내용", sub: c.duration })}
+    ${secHead({ eyebrow: "Curriculum", title: "교육 내용", sub: d.curriculumSub ? `${c.duration}. ${d.curriculumSub}` : c.duration })}
     <ol class="cur reveal">
-      ${d.curriculum.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join("\n      ")}
+      ${d.curriculum.map(([k, v, talk]) => `<li><b>${esc(k)}</b><span>${esc(v)}${talk ? ` <small>${esc(talk)}</small>` : ""}</span></li>`).join("\n      ")}
     </ol>
     ${noteOf(d) ? `<p class="note">${esc(noteOf(d))}</p>` : ""}
   </div>
@@ -1511,6 +1518,13 @@ function buildAbout() {
     <ul class="o-grid o-grid-4 reveal">
       ${A.cycle.map(([t, en, p], i) => `<li><span class="n">0${i + 1}</span><strong>${esc(t)} <em>${esc(en)}</em></strong><p>${esc(p)}</p></li>`).join("\n      ")}
     </ul>
+    <div class="t-split prose reveal">
+      <h3 class="h-lg">${esc(A.splitTitle)}</h3>
+      <dl class="dl">
+        ${A.split.map(([t, s, p]) => `<div><dt>${esc(t)}</dt><dd><b>${esc(s)}</b> ${esc(p)}</dd></div>`).join("\n        ")}
+      </dl>
+      <p>${esc(A.splitNote)}</p>
+    </div>
   </div>
 </section>
 

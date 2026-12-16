@@ -19,8 +19,8 @@ for (const f of files) {
   if (dup.length) bad.dupIds.push([f, [...new Set(dup)]]);
   const h1 = (html.match(/<h1[\s>]/g) || []).length;
   if (h1 !== 1) bad.h1.push([f, h1]);
-  if (/undefined|\[object Object\]|NaN|\{R\}|\{N\}|\{NEXT\}|\{YEAR\}|\{COUNT\}|\{REGIONS\}/.test(html)) {
-    const hit = html.match(/.{40}(undefined|\[object Object\]|NaN|\{R\}|\{N\}|\{NEXT\}|\{YEAR\}|\{COUNT\}|\{REGIONS\}).{40}/g);
+  if (/undefined|\[object Object\]|NaN|\{R\}|\{N\}|\{NEXT\}|\{YEAR\}|\{COUNT\}|\{REGIONS\}|\{(CEO_)?WEEKS\}/.test(html)) {
+    const hit = html.match(/.{40}(undefined|\[object Object\]|NaN|\{R\}|\{N\}|\{NEXT\}|\{YEAR\}|\{COUNT\}|\{REGIONS\}|\{(CEO_)?WEEKS\}).{40}/g);
     bad.tmpl.push([f, hit ? hit.slice(0, 3) : []]);
   }
   {

@@ -99,11 +99,15 @@
 .cur li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:18px 4px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.6}
 .cur b{font-weight:700;letter-spacing:-.02em}
 .cur span{color:var(--text-2)}
+.cur small{display:block;margin-top:3px;font-size:14.5px;line-height:1.55;color:var(--text-3)}
 .note{margin-top:14px;font-size:14px;color:var(--text-3)}
 .dl{border-top:1px solid var(--ink)}
 .dl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:18px 4px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.65}
 .dl dt{font-weight:700;letter-spacing:-.02em}
 .dl dd{margin:0;color:var(--text-2)}
+.t-split{max-width:780px;margin-top:clamp(40px,5vw,60px)}
+.t-split .dl{margin-top:22px}
+.t-split dd b{margin-right:8px;font-weight:700;color:var(--accent-ink)}
 
 .callout{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start;padding:26px 28px;border-radius:20px;background:var(--peach);border:1px solid #ffd9c2}
 .callout strong{padding-top:2px;font-size:15px;font-weight:700;color:var(--accent-ink);white-space:nowrap}
