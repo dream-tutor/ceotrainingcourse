@@ -112,6 +112,9 @@ const TODAY = isoDay(TODAY_KST);
 //   JSON-LD dateModified · 사이트맵 lastmod · 푸터 '정보 업데이트' 가 모두 이 값을 쓴다
 //   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16). 답 한 문장만 함께 바뀐 지역 페이지는 넣지 않는다
 const EDITED = { "course-ceo.html": "2026-12-16", "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": "2026-12-16" };
+//   EDITED_SET: 한 지역을 묶어서 적는다 — 새로 만든 인천 17장(처음 올린 날보다 앞선 날짜를 쓰지 않게), 개강일이 바뀐 대전 17장 (2026-12-16)
+const EDITED_SET = [[/^(region-incheon\.|incheon-)/, "2026-12-16"], [/^(region-daejeon\.|daejeon-)/, "2026-12-16"]];
+const editedSet = (file) => (EDITED_SET.find(([re]) => re.test(file)) || [])[1] || "";
 const LAUNCH_DAY = Date.UTC(2026, 8, 22);
 const seedHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); };
 function pageDate(file) {
@@ -119,7 +122,7 @@ function pageDate(file) {
   const d = new Date(TODAY_KST);
   let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1 + off);
   if (t > TODAY_KST) t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1 + off);
-  return [isoDay(Math.max(t, LAUNCH_DAY)), EDITED[file] || ""].sort().pop();
+  return [isoDay(Math.max(t, LAUNCH_DAY)), EDITED[file] || "", editedSet(file)].sort().pop();
 }
 const ST_LABEL = { open: "접수 중", soon: "마감 임박", past: "개강 완료", done: "종료", tba: "일정 문의" };
 const isActive = (r) => D.isActive(r, TODAY_KST);
@@ -156,7 +159,7 @@ const COURSE_ORDER = ["ceo", "dcc", "dcs", "lac", "ltm", "dylp", "hip", "tla", "
 const SCHED_KINDS = COURSE_ORDER.filter((k) => SCHEDULE.some((x) => x.course === k));
 const KIND_LIST = SCHED_KINDS.map((k) => ({ ceo: "최고경영자 코스", dcc: "데일카네기 코스(DCC)", youth: "청소년 리더십 과정" })[k] || COURSES[k].name).join(", ");
 const KIND_CODES = SCHED_KINDS.map((k) => ({ ceo: "최고경영자 코스", dcc: "DCC", youth: "청소년 리더십 과정" })[k] || COURSES[k].code).join("·");
-const BRANCH_ORDER = ["hq", "gyeonggi", "daejeon", "jeonbuk", "daegu", "busan", "changwon", "gwangju", "ulsan"];
+const BRANCH_ORDER = ["hq", "gyeonggi", "korea", "daejeon", "jeonbuk", "daegu", "busan", "changwon", "gwangju", "ulsan"];
 const courseFile = (k) => `course-${k}.html`;
 const regionFile = (s) => `region-${s}.html`;
 const concernFile = (c) => `concern-${c.slug}.html`;
@@ -383,6 +386,12 @@ function corpCard() {
         <span class="card-foot">진행 방식 보기<b>${IC.arrow}</b></span>
       </a>`;
 }
+// 담당 지사 칸 — 담당이 확인되지 않은 지역(BRANCH 의 tbd, 지금은 인천)은 지사 이름 대신 상담 때 알려 드린다고 적는다 (2026-12-16)
+const branchBox = (br) => `<div class="venue reveal">
+      <h3>담당 지사</h3>
+      <p>${esc(br.tbd ? "상담 때 안내" : br.label)}</p>
+      <small>${br.tbd ? "상담 신청을 남겨 주시면 담당 지사와 연락 방법을 알려 드립니다." : "지사 연락은 상담 신청이나 전화 상담 버튼으로 받고 있습니다."}</small>
+    </div>`;
 function regionCard(slug) {
   const r = REGIONS[slug];
   return `<a class="card card-region reveal" href="${regionFile(slug)}">
@@ -424,9 +433,9 @@ function regionFacts(slug) {
       : `${r.name} ${cn}${eun(cn)} 아직 ${top}기입니다. 이제 자리를 잡아 가는 지역이라 한 기수 인원이 적고, 그만큼 서로 이야기할 시간이 깁니다.`);
   }
   if (courses.length) out.push(`${YEAR_LABEL} 일정에 올라온 ${r.name} 과정은 ${courses.map((k) => COURSES[k].name).join(", ")}입니다.`);
-  out.push(`${r.name} 기수는 ${br.label}${iga(br.label)} 운영합니다.`);
+  if (!br.tbd) out.push(`${r.name} 기수는 ${br.label}${iga(br.label)} 운영합니다.`);
   if (sisters.length) out.push(`${br.label}${eun(br.label)} ${r.name} 외에 ${sisters.map((x) => REGIONS[x].name).join(", ")}도 함께 관할합니다. 이 지역에 기수가 열리지 않는 때에는 관할 안의 다른 지역 기수로 안내해 드립니다.`);
-  else out.push(`${br.label}${eun(br.label)} ${r.name} 지역을 단독으로 맡고 있어, 일정이 이 지역 사정에 맞춰 잡힙니다.`);
+  else if (!br.tbd) out.push(`${br.label}${eun(br.label)} ${r.name} 지역을 단독으로 맡고 있어, 일정이 이 지역 사정에 맞춰 잡힙니다.`);
   if (alum.length) out.push(`수료 후에는 ${alum[0].name} 동문회에 들어갑니다. ${alum[0].acts.slice(0, 3).join(", ")} 같은 모임이 운영되고 있습니다.`);
   // 모집 중인 기수 가운데 수강료가 아직 없는 기수(서울 CEO 104기)가 섞여 있으면 이 문장을 쓰지 않는다 —
   //   '모집 중인 기수의 수강료는 770,000원'이라고 쓰면 청소년 과정 금액이 최고경영자 코스 금액처럼 읽힌다 (2026-11-17). 금액은 일정 목록의 줄마다 나온다
@@ -439,13 +448,15 @@ function regionFacts(slug) {
   return out;
 }
 
+// 주제 글의 지역 문장 — 담당 지사가 확인되지 않은 지역(BRANCH 의 tbd, 지금은 인천)은 그 지역 동문 모임이 있다고 전제하지 않는 글(…Tbd)을 쓴다 (2026-12-16)
+const regionCopy = (t, key, slug) => R((BRANCH[REGIONS[slug].branch].tbd && t[key + "Tbd"]) || t[key], REGIONS[slug].name);
 function topicCard(t, region = null) {
   const href = region ? comboFile(region, t) : topicFile(t);
   const name = region ? `${REGIONS[region].name} ${t.kw}` : t.kw;
   return `<a class="card card-topic reveal" href="${href}">
         <span class="card-word">${esc(t.word || t.kw)}</span>
         <h3>${esc(name)}</h3>
-        <p>${esc(region ? R(t.regionLead, REGIONS[region].name) : t.lead)}</p>
+        <p>${esc(region ? regionCopy(t, "regionLead", region) : t.lead)}</p>
         <span class="card-foot">자세히 보기<b>${IC.arrow}</b></span>
       </a>`;
 }
@@ -1110,7 +1121,7 @@ function buildRegions() {
     const slugs = Object.keys(REGIONS).filter((s) => REGIONS[s].branch === b);
     if (!slugs.length) return "";
     return `<div class="reg-group reveal">
-      <h3><span>${esc(BRANCH[b].label)}</span><small>${slugs.length}개 지역 관할</small></h3>
+      <h3><span>${esc(BRANCH[b].label)}</span><small>${BRANCH[b].tbd ? "담당 지사는 상담 때 안내" : `${slugs.length}개 지역 관할`}</small></h3>
       <div class="grid-4">
         ${slugs.map(regionCard).join("\n        ")}
       </div>
@@ -1130,6 +1141,9 @@ ${consultHtml()}`;
     body, trail, ld: [webPageLd("지역별 안내", "데일카네기 지역별 과정 안내", "regions.html")],
   });
 }
+
+// 나중에 더한 지역은 순번을 맨 뒤로 둔다 — 목록 가운데에 끼우면 뒤 지역들의 문항이 한 칸씩 밀려, 고치지 않은 지역 글까지 바뀐다 (2026-12-16 인천)
+const REGION_SEAT = [...Object.keys(REGIONS).filter((s) => s !== "incheon"), "incheon"];
 
 function buildRegion(slug) {
   const r = REGIONS[slug];
@@ -1152,7 +1166,7 @@ function buildRegion(slug) {
   const nearRows = active.length ? [] : SCHEDULE.filter((x) => near.includes(x.region) && isActive(x)).sort(byOpen);
   const trail = [HOME, ["지역별 안내", "regions.html"], [r.name, null]];
   // 지역 순번에 따라 풀에서 3개씩 밀어 가며 고른다 — 이웃 지역끼리 같은 문항이 겹치지 않는다
-  const rIdx = Object.keys(REGIONS).indexOf(slug);
+  const rIdx = REGION_SEAT.indexOf(slug);
   const pool = REGION.faqPool.map((q) => FAQ_FLAT.find(([qq]) => qq === q)).filter(Boolean);
   const picks = [0, 1, 2].map((i) => pool[(rIdx + i) % pool.length]); // 1칸씩 밀어 이웃 지역끼리 겹치지 않게
   const sub = active.length
@@ -1186,11 +1200,7 @@ function buildRegion(slug) {
       <p>${esc(R(REGION.venueWhere, r.name))}</p>
       <small>${esc(REGION.venueNote)}</small>
     </div>
-    <div class="venue reveal">
-      <h3>담당 지사</h3>
-      <p>${esc(br.label)}</p>
-      <small>지사 연락은 상담 신청이나 전화 상담 버튼으로 받고 있습니다.</small>
-    </div>
+    ${branchBox(br)}
   </div>
 </section>
 
@@ -1257,14 +1267,15 @@ ${consultHtml({ region: r.name })}`;
         : hasRows && courses.some((k) => k !== "youth")
           ? `${r.name}에서 열렸던 데일카네기 ${courses.filter((k) => k !== "youth").map((k) => COURSES[k].code).join("·")} 과정, ${NEXT_TERM} 다음 기수 대기 접수.`
           : `${r.name} 지역 데일카네기 과정 개설 문의와 가까운 지역 기수 안내.`,
-      `담당 ${br.label}.`,
+      br.tbd ? "" : `담당 ${br.label}.`,
       mine.length ? `${r.name} 동문회 활동(${mine[0].acts.slice(0, 3).join("·")})까지 안내합니다.` : "수강료와 등록 절차를 안내합니다.",
-    ].join(" "),
+    ].filter(Boolean).join(" "),
     hero: heroSm({ trail, eyebrow: `${REGION.eyebrow} · ${br.label}`, title: [`${r.name}에서 열리는`, "데일카네기 과정"], sub, subHtml, actions: [["상담 신청", "#consult", true], ["개강 일정 보기", "#schedule"]] }),
     body, trail,
     ld: [
       webPageLd(`${r.name} 데일카네기 과정`, `${r.name} 지역 개강 일정과 담당 지사 안내`, regionFile(slug)),
-      {
+      // 담당 지사가 확인되지 않은 지역은 지사를 조직으로 선언하지 않는다
+      ...(br.tbd ? [] : [{
         "@context": "https://schema.org", "@type": "EducationalOrganization",
         name: br.label.startsWith("데일카네기") ? br.label : `데일카네기 ${br.label}`, parentOrganization: { "@type": "Organization", name: "데일카네기코리아" },
         // 같은 지사가 여러 지역 페이지에서 저마다 다른 url 을 가진 별개 조직으로 선언되면 안 된다.
@@ -1272,7 +1283,7 @@ ${consultHtml({ region: r.name })}`;
         ...(SITE.BASE_URL ? { "@id": `${abs("regions.html")}#branch-${r.branch}`, url: abs("regions.html") } : {}),
         areaServed: Object.keys(REGIONS).filter((s) => REGIONS[s].branch === r.branch)
           .map((s) => ({ "@type": "Place", name: REGIONS[s].name })),
-      },
+      }]),
       ...(active.length ? [{
         "@context": "https://schema.org", "@type": "ItemList", name: `${r.name} 모집 중인 기수`,
         itemListElement: active.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: `${x.name}${x.gi ? ` ${x.gi}기` : ""}`, ...(SITE.BASE_URL ? { url: abs(courseFile(x.course)) } : {}) })),
@@ -1743,16 +1754,18 @@ function buildCombo(slug, t) {
     : { eyebrow: "History", title: [`${r.name}에서`, "열렸던 기수"], sub: `${r.name}에서 진행된 기수입니다.` };
   const trail = [HOME, ["주제별 안내", "topics.html"], [t.kw, topicFile(t)], [r.name, null]];
   const preset = t.courses[0] === "corporate" ? { course: "기업 맞춤 교육", region: r.name } : { course: COURSES[t.courses[0]].name, region: r.name };
-  const subNone = `${R(t.regionLead, r.name)} 지금 이 주제로 열린 기수는 없지만 상담은 받고 있습니다.`;
+  const lead = regionCopy(t, "regionLead", slug);
+  const facts = regionFacts(slug);
+  const subNone = `${lead} 지금 이 주제로 열린 기수는 없지만 상담은 받고 있습니다.`;
   const sub = active.length ? "" : subNone;
   const subHtml = active.length
-    ? liveSub({ tmpl: `${R(t.regionLead, r.name)} 지금 {N}개 기수를 모집하고 있고, 가장 빠른 개강은 {NEXT}입니다.`, none: subNone, region: slug, courses: t.courses, rows: active })
+    ? liveSub({ tmpl: `${lead} 지금 {N}개 기수를 모집하고 있고, 가장 빠른 개강은 {NEXT}입니다.`, none: subNone, region: slug, courses: t.courses, rows: active })
     : "";
   const body = `<section class="sec">
   <div class="wrap narrow prose reveal">
     <p class="eyebrow">${esc(r.name)}</p>
     <h2 class="h-lg">${esc(name)}${eul(name)} 찾으셨다면</h2>
-    <p>${esc(ceoWk(R(t.regionNote, r.name), slug))}</p>
+    <p>${esc(ceoWk(regionCopy(t, "regionNote", slug), slug))}</p>
     <p>${esc(ceoWk(t.intent[0], slug))}</p>
   </div>
 </section>
@@ -1781,20 +1794,16 @@ function buildCombo(slug, t) {
       <p>${esc(R(REGION.venueWhere, r.name))}</p>
       <small>${esc(REGION.venueNote)}</small>
     </div>
-    <div class="venue reveal">
-      <h3>담당 지사</h3>
-      <p>${esc(br.label)}</p>
-      <small>지사 연락은 상담 신청이나 전화 상담 버튼으로 받고 있습니다.</small>
-    </div>
+    ${branchBox(br)}
   </div>
 </section>
-
+${facts.length ? `
 <section class="sec sec-alt">
   <div class="wrap narrow prose reveal">
     <h2 class="h-lg">${esc(r.name)}${eun(r.name)} 이렇게 운영합니다</h2>
-    ${regionFacts(slug).map((p) => `<p>${esc(p)}</p>`).join("\n    ")}
+    ${facts.map((p) => `<p>${esc(p)}</p>`).join("\n    ")}
   </div>
-</section>
+</section>` : ""}
 ${allRows.length ? `
 <section class="sec">
   <div class="wrap">
@@ -1833,18 +1842,18 @@ ${mine.length ? `
     ${secHead({ eyebrow: "More", title: `${r.name}의 다른 주제` })}
     <div class="chips-lg chips-more reveal">${COMBO_TOPICS.filter((x) => x.slug !== t.slug).map((x) => `<a href="${comboFile(slug, x)}">${esc(r.name)} ${esc(x.kw)}</a>`).join("")}</div>
     <h3 class="sec-title-sm" style="margin-top:34px;font-size:16px;font-weight:700">다른 지역의 ${esc(t.kw)}</h3>
-    <div class="chips-lg reveal" style="margin-top:14px">${near.concat(Object.keys(REGIONS).filter((x) => x !== slug && !near.includes(x)).slice(0, 8)).map((x) => `<a href="${comboFile(x, t)}">${esc(REGIONS[x].name)}</a>`).join("")}</div>
+    <div class="chips-lg reveal" style="margin-top:14px">${near.concat(Object.keys(REGIONS).filter((x) => x !== slug && !near.includes(x)).slice(0, 9)).map((x) => `<a href="${comboFile(x, t)}">${esc(REGIONS[x].name)}</a>`).join("")}</div>
   </div>
 </section>
 ${consultHtml(preset)}`;
   return layout({
     file: comboFile(slug, t),
     title: `${name}${active.length ? ` | ${active.length}개 기수 모집` : ""}`,
-    desc: `${R(t.regionLead, r.name)} ${active.length ? `${termPrefix(active)}${active.length}개 기수 모집 중${next ? `, 가장 빠른 개강 ${next.open}` : ""}.` : rows.length && PREP ? `다음 기수 ${NEXT_TERM}, 대기 접수.` : "개설 문의와 가까운 지역 기수를 안내합니다."} 담당 ${br.label}.`,
+    desc: `${lead} ${active.length ? `${termPrefix(active)}${active.length}개 기수 모집 중${next ? `, 가장 빠른 개강 ${next.open}` : ""}.` : rows.length && PREP ? `다음 기수 ${NEXT_TERM}, 대기 접수.` : "개설 문의와 가까운 지역 기수를 안내합니다."}${br.tbd ? "" : ` 담당 ${br.label}.`}`,
     hero: heroSm({ trail, badge: t.kw, eyebrow: `${br.label} · ${r.name}`, title: [`${r.name}에서 찾는`, t.kw], sub, subHtml, actions: [["상담 신청", "#consult", true], ["개강 일정 보기", "#schedule"]] }),
     body, trail,
     ld: [
-      webPageLd(name, R(t.regionLead, r.name), comboFile(slug, t)),
+      webPageLd(name, lead, comboFile(slug, t)),
       ...(active.length ? [{
         "@context": "https://schema.org", "@type": "ItemList", name: `${name} 모집 중인 기수`,
         itemListElement: active.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: `${x.name}${x.gi ? ` ${x.gi}기` : ""}`, ...(SITE.BASE_URL ? { url: abs(courseFile(x.course)) } : {}) })),
@@ -2220,7 +2229,7 @@ if (SITE.BASE_URL) {
   // pubDate 는 공개일로 고정한다. 빌드 날짜를 넣으면 빌드할 때마다 모든 글이 새 글처럼 보인다.
   // 나중에 페이지를 새로 더하면 RSS_DATES 에 그 파일만 그날 날짜로 적는다.
   const RSS_LAUNCH = "Tue, 22 Sep 2026 09:00:00 +0900";
-  const RSS_DATES = { "next-cohort.html": "Thu, 15 Oct 2026 09:00:00 +0900", "youth-leadership-camp.html": "Thu, 15 Oct 2026 09:00:00 +0900" };
+  const RSS_DATES = { "next-cohort.html": "Thu, 15 Oct 2026 09:00:00 +0900", "youth-leadership-camp.html": "Thu, 15 Oct 2026 09:00:00 +0900", "region-incheon.html": "Wed, 16 Dec 2026 09:00:00 +0900" };
   const RSS_FILES = [
     "index.html", "schedule.html",
     ...COURSE_ORDER.map(courseFile),

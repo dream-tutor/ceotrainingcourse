@@ -65,10 +65,10 @@ for (const t of ["2026-12-02", "2027-01-10", "2027-03-01", "2027-05-01", "2027-0
   }
 }
 
-// ── 5. 오늘 기준 기대값 (2026-12-09 본사 목록 22개 과정 + 그 목록에 아직 없는 상주·서울 DCC·이천여주양평·포항·구미 5개)
+// ── 5. 오늘 기준 기대값 (2026-12-16 본사 목록 23개 과정 + 그 목록에 아직 없는 상주·서울 DCC·이천여주양평·포항·구미 5개)
 console.log("5. 오늘 기준 표본");
 {
-  const ref = day("2026-12-09");
+  const ref = day("2026-12-16");
   const jinju = SCHEDULE.find((r) => r.name === "진주 CEO");
   check(iso(D.closeDate(jinju, ref)) === "2027-05-31", `진주 수료일 ${iso(D.closeDate(jinju, ref))} (기대 2027-05-31)`);
   check(D.schedStatus(jinju, ref) === "open", `진주 상태 ${D.schedStatus(jinju, ref)} (기대 open)`);
@@ -76,11 +76,22 @@ console.log("5. 오늘 기준 표본");
   check(iso(D.schedDate(youth.open, ref)) === "2027-01-18", `청소년 개강 ${iso(D.schedDate(youth.open, ref))} (기대 2027-01-18)`);
   const jb = SCHEDULE.find((r) => r.name === "전북 CEO"); // 16주 과정
   check(iso(D.closeDate(jb, ref)) === "2027-06-17", `전북 CEO 수료일 ${iso(D.closeDate(jb, ref))} (기대 2027-06-17)`);
+  const dj = SCHEDULE.find((r) => r.name === "대전 CEO"); // 12-16 목록에서 03.04(목) → 03.09(화)
+  check(iso(D.schedDate(dj.open, ref)) === "2027-03-09" && iso(D.closeDate(dj, ref)) === "2027-05-25", `대전 ${iso(D.schedDate(dj.open, ref))}~${iso(D.closeDate(dj, ref))} (기대 2027-03-09~2027-05-25)`);
+  const ic = SCHEDULE.find((r) => r.name === "인천 CEO"); // 12-16 목록에 새로 들어옴
+  check(iso(D.schedDate(ic.open, ref)) === "2027-03-16" && iso(D.closeDate(ic, ref)) === "2027-06-01", `인천 ${iso(D.schedDate(ic.open, ref))}~${iso(D.closeDate(ic, ref))} (기대 2027-03-16~2027-06-01)`);
+  // 적어 둔 요일이 달력과 맞는가 — 날짜만 고치고 요일을 안 고치는 실수를 잡는다
+  for (const r of SCHEDULE) {
+    const t0 = D.schedDate(r.open, ref);
+    if (t0 == null || !r.day) continue;
+    const wd = "일월화수목금토"[new Date(t0).getUTCDay()];
+    check(r.day[0] === wd, `${r.name} ${r.open} 요일 ${r.day} (달력 ${wd})`);
+  }
   const active = SCHEDULE.filter((r) => D.isActive(r, ref));
   const regions = new Set(active.map((r) => r.region)).size;
   console.log(`   모집 중 ${active.length}개 기수 · ${regions}개 지역`);
-  check(active.length === 27, `모집 기수 ${active.length} (기대 27)`);
-  check(regions === 22, `모집 지역 ${regions} (기대 22)`);
+  check(active.length === 28, `모집 기수 ${active.length} (기대 28)`);
+  check(regions === 23, `모집 지역 ${regions} (기대 23)`);
 }
 
 console.log(fail ? `\n실패 ${fail}건` : "\n전부 통과");
