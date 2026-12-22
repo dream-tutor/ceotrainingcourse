@@ -35,7 +35,13 @@ const OUT = path.join(__dirname, "assets", "og.png"); // 이 사이트 전용 �
   await send("Runtime.evaluate", { expression: "document.fonts.ready", awaitPromise: true });
   await sleep(400);
   const shot = await send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1200, height: 630, scale: 1 } });
-  fs.writeFileSync(OUT, Buffer.from(shot.result.data, "base64"));
+  let png = Buffer.from(shot.result.data, "base64");
+  // 256색 PNG 로 줄인다(745KB → 286KB, 2026-12-22) — 무거우면 공유 미리보기가 늦게 뜬다. sharp 는 옆 프로젝트(sangsang-workers) 것을 빌려 쓴다
+  try {
+    const sharp = require(path.join(__dirname, "../../../과외(tutor)/전문과외(jeonmun)/sangsang-workers/node_modules/sharp"));
+    png = await sharp(png).png({ palette: true, quality: 100, colours: 256, dither: 1, effort: 10 }).toBuffer();
+  } catch (e) { console.warn("※ sharp 를 찾지 못해 줄이지 않은 그림을 저장합니다: " + e.message); }
+  fs.writeFileSync(OUT, png);
 
   ws.close(); chrome.kill(); await sleep(400);
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}

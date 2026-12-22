@@ -111,10 +111,17 @@ const TODAY = isoDay(TODAY_KST);
 //   이번 달 안의 고정 날짜(1~28일), 아직 오지 않았으면 지난달 같은 날. 공개일(2026-09-22)보다 앞서지 않는다.
 //   JSON-LD dateModified · 사이트맵 lastmod · 푸터 '정보 업데이트' 가 모두 이 값을 쓴다
 //   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16). 답 한 문장만 함께 바뀐 지역 페이지는 넣지 않는다
-const EDITED = { "course-ceo.html": "2026-12-16", "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": "2026-12-16" };
+//   2026-12-22 점검(보고서 31·155·161번): 홈·지역별 안내·CEO 주제 허브·사전 안내는 12-16 에 인천이 늘고 대전 날짜가 바뀌었는데 날짜가 그대로여서 그날을 적었다.
+//   FIX_1222 = 12-22 점검으로 보이는 글을 고친 장(개강 일정, 모집 중인 지역 23장)의 날짜 — 올리는 날(KST)이 다르면 이 값 하나만 고친다
+const FIX_1222 = "2026-12-22";
+const EDITED = { "course-ceo.html": "2026-12-16", "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": FIX_1222, "index.html": "2026-12-16", "regions.html": "2026-12-16", "topic-ceo.html": "2026-12-16", "next-cohort.html": "2026-12-16" };
 //   EDITED_SET: 한 지역을 묶어서 적는다 — 새로 만든 인천 17장(처음 올린 날보다 앞선 날짜를 쓰지 않게), 개강일이 바뀐 대전 17장 (2026-12-16)
-const EDITED_SET = [[/^(region-incheon\.|incheon-)/, "2026-12-16"], [/^(region-daejeon\.|daejeon-)/, "2026-12-16"]];
-const editedSet = (file) => (EDITED_SET.find(([re]) => re.test(file)) || [])[1] || "";
+//   여러 줄에 걸리면 가장 늦은 날을 쓴다. 12-22 줄의 지역은 그날 모집 중이던 곳을 그대로 적은 것이라 일정이 바뀌어도 고치지 않는다
+const EDITED_SET = [
+  [/^(region-incheon\.|incheon-)/, "2026-12-16"], [/^(region-daejeon\.|daejeon-)/, "2026-12-16"],
+  [/^region-(seoul|busan|daegu|daejeon|gwangju|ulsan|incheon|jeonbuk|cheonan-asan|yongin|suwon|goyang|siheung|gwangmyeong|hwaseong-osan|gwangju-hanam|icheon|pohang|gumi|sangju|changwon|jinju|yeosu)\.html$/, FIX_1222],
+];
+const editedSet = (file) => EDITED_SET.filter(([re]) => re.test(file)).map(([, d]) => d).sort().pop() || "";
 const LAUNCH_DAY = Date.UTC(2026, 8, 22);
 const seedHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); };
 function pageDate(file) {
@@ -223,7 +230,7 @@ function headerHtml(file) {
   const links = NAV.map(([t, h]) => `<a href="${h}"${cur(h)}>${t}</a>`).join("");
   return `<header class="hd" id="hd">
   <div class="wrap hd-in">
-    <a class="hd-brand" href="index.html" aria-label="Dale Carnegie ${SITE.TAG} 홈으로">
+    <a class="hd-brand" href="/" aria-label="Dale Carnegie ${SITE.TAG} 홈으로">
       <img class="logo logo-w" src="assets/dc-logo-white.png" alt="Dale Carnegie" width="900" height="229">
       <img class="logo logo-b" src="assets/dc-logo-black.png" alt="Dale Carnegie" width="900" height="229" aria-hidden="true">
       <span class="hd-tag">${SITE.TAG}</span>
@@ -245,8 +252,8 @@ function headerHtml(file) {
 </div>`;
 }
 
-// 브레드크럼 — trail: [["홈","index.html"], ["과정 안내","courses.html"], ["최고경영자 코스", null]]
-const abs = (h) => `${SITE.BASE_URL}/${h === "index.html" ? "" : h}`;
+// 브레드크럼 — trail: [["홈","/"], ["과정 안내","courses.html"], ["최고경영자 코스", null]]
+const abs = (h) => `${SITE.BASE_URL}/${h === "index.html" || h === "/" ? "" : h}`;
 function crumbsHtml(trail) {
   return `<nav class="crumbs-nav" aria-label="현재 위치"><ol class="crumbs">${trail.map(([t, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join("")}</ol></nav>`;
 }
@@ -631,10 +638,11 @@ ${tracker}
   return is404 ? rootLinks(html) : html;
 }
 // 404 전용 — 상대 href·src 를 루트 기준으로. 외부 주소·'/'·'#'·tel: 등은 그대로 두고, index.html 은 '/' 로(워커 301 을 거치지 않게)
+//   홈 링크는 모든 장에서 '/' 로 쓴다 — index.html 로 쓰면 워커가 한 번 더 넘긴다 (2026-12-22)
 const rootLinks = (html) => html
   .replace(/(?<![\w-])(href|src)="(?!(?:https?:)?\/\/|\/|#|tel:|mailto:|data:|javascript:)([^"]*)"/g, '$1="/$2"')
   .replace(/href="\/index\.html(?=["#])/g, 'href="/');
-const HOME = ["홈", "index.html"];
+const HOME = ["홈", "/"];
 // 짧은 제목에만 사이트명을 덧붙인다. 긴 제목에 붙이면 뒷부분이 잘려 접미사만 보인다
 const withSuffix = (t) => (t.length + SITE.SUFFIX.length <= SUFFIX_MAX ? t + SITE.SUFFIX : t);
 const webPageLd = (name, desc, file) => ({ "@context": "https://schema.org", "@type": "WebPage", name, description: desc, ...(SITE.BASE_URL ? { url: abs(file) } : {}), inLanguage: "ko-KR", dateModified: pageDate(file) });
@@ -724,8 +732,9 @@ const chipHtml = (t) => { const hit = CHIP_LINK.find(([k]) => t.includes(k)); re
 
 function solutionsHtml() {
   const blocks = C.SOLUTIONS.map((s, i) => {
+    // 모집 중인 기수가 없는 대상은 칩을 넣지 않는다 — 숨겨 둔 '0개 기수 모집 중'을 검색 로봇이 읽지 않게(2026-12-22). 개강해서 0이 되면 app.js 가 접는다
     const liveChip = s.cta.filter
-      ? `<div class="sol-live" data-live-group="${s.cta.filter}"${LIVE.byGroup[s.cta.filter] ? "" : " hidden"}><i></i><span><b data-live-n>${LIVE.byGroup[s.cta.filter] || 0}</b>개 기수 모집 중</span></div>`
+      ? !LIVE.byGroup[s.cta.filter] ? "" : `<div class="sol-live" data-live-group="${s.cta.filter}"><i></i><span><b data-live-n>${LIVE.byGroup[s.cta.filter]}</b>개 기수 모집 중</span></div>`
       : `<div class="sol-live"><i></i><span>150여 개 모듈 조합</span></div>`;
     const cta = s.cta.filter
       ? `<a class="btn btn-soft" href="#schedule" data-filter="${s.cta.filter}">${s.cta.label}${IC.arrow}</a>`
@@ -1080,6 +1089,7 @@ function buildSchedule() {
     <h2 class="sr">전체 개강 일정</h2>
     ${cohortNote(SCHEDULE, { all: true })}
     ${schedListHtml(SCHEDULE, { tools: true })}
+    ${/* 개강한 기수가 생겨 위에 안내(cohortNote)가 뜨면 이 줄은 빠진다 (2026-12-22) */ cohortNote(SCHEDULE, { all: true }) ? "" : `<p class="sch-next reveal">${esc(nx(NEXT_COHORT.scheduleLine).replace("{HALF}", YEAR_LABEL.split(" ").pop()))} <a href="next-cohort.html">사전 안내 신청 →</a></p>`}
   </div>
 </section>
 
@@ -1208,9 +1218,11 @@ function buildRegion(slug) {
   <div class="wrap">
     ${secHead({
       eyebrow: "Courses",
-      title: (hasRows ? REGION.coursesTitle : REGION.coursesTitleNone).map((t) => R(t, r.name)),
+      // 모집 중인 기수가 하나라도 있으면 '이번에 열리는 과정', 모두 개강한 뒤에는 '열렸던 과정' (2026-12-22)
+      title: (active.length ? REGION.coursesTitleOpen : hasRows ? REGION.coursesTitle : REGION.coursesTitleNone).map((t) => R(t, r.name)),
       sub: R(hasRows ? REGION.coursesSub : hasHistory ? REGION.coursesSubAlumni : REGION.coursesSubNone, r.name),
-    })}
+      // 빌드 뒤 모두 개강하면 app.js 가 제목 둘째 줄을 data-none 글자로 바꾼다
+    }).replace('<h2 class="h-xl">', (m) => (active.length ? `<h2 class="h-xl" data-live-head="${slug}" data-none="${esc(REGION.coursesTitle[1])}">` : m))}
     <div class="grid-3">
       ${courses.map((k) => courseCard(k, slug)).join("\n      ")}
     </div>
@@ -1875,7 +1887,7 @@ function build404() {
 ${consultHtml()}`;
   return layout({
     file: "404.html", title: "페이지를 찾을 수 없습니다", desc: P.sub,
-    hero: heroSm({ badge: "404", title: P.title, sub: P.sub, actions: [["홈으로", "index.html", true]] }),
+    hero: heroSm({ badge: "404", title: P.title, sub: P.sub, actions: [["홈으로", "/", true]] }),
     body,
   });
 }
@@ -1978,7 +1990,8 @@ function youthAdmission(x) {
     ...(x.cert ? [["수료", `${x.cert} 발급`]] : []),
   ];
 }
-// 모집 안내 구역 — 과정 페이지(course-youth.html)와 캠프 페이지가 함께 쓴다. 접속 시점에 개강일이 지나면 app.js 가 표를 접고 안내 문장을 연다([data-live-until])
+// 모집 안내 구역 — 과정 페이지(course-youth.html)와 캠프 페이지가 함께 쓴다. 접속 시점에 개강일이 지나면 app.js 가 표를 접고 안내 문장(data-past)을 끼워 넣는다([data-live-until])
+//   숨긴 글로 미리 넣어 두지 않는다 — 글자만 읽는 검색 로봇이 접수 중인 기수를 마감으로 읽을 수 있다(2026-12-22)
 function youthAdmissionSec({ alt = false } = {}) {
   const rows = youthOpenRows();
   const Y = YOUTH_CAMP;
@@ -1993,11 +2006,10 @@ function youthAdmissionSec({ alt = false } = {}) {
   return `<section class="sec${alt ? " sec-alt" : ""}" id="admission">
   <div class="wrap narrow">
     ${secHead({ eyebrow: "Admission", title: `${youthSeason(rows[0])} 모집 안내`, sub: Y.admissionSub })}
-    ${rows.map((x) => `<div data-live-until="${isoDay(schedDate(x.open))}">
+    ${rows.map((x) => `<div data-live-until="${isoDay(schedDate(x.open))}" data-past="${esc(`${REGIONS[x.region].name} ${youthSeason(x).split(" ")[1]} 과정(${x.open}~${x.close})은 개강했습니다. ${Y.admissionClosed}`)}">
       <dl class="dl reveal lu-open">
         ${youthAdmission(x).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
       </dl>
-      <p class="note lu-past" hidden>${esc(`${REGIONS[x.region].name} ${youthSeason(x).split(" ")[1]} 과정(${x.open}~${x.close})은 개강했습니다. ${Y.admissionClosed}`)}</p>
     </div>`).join("")}
     <p class="sec-link reveal"><a href="#consult" data-preset-course="${esc(CAMP_OPTION)}">접수·상담 신청 →</a></p>
   </div>

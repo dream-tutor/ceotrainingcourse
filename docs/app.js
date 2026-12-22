@@ -183,6 +183,13 @@
       if (nx) nx.textContent = s ? `${s.d}(${s.w})` : mine[0].d || "문의 시 안내";
     });
 
+    // 지역 페이지 과정 칸 제목 — 그 지역 기수가 모두 개강했으면 '이번에 열리는 과정'을 '열렸던 과정'으로 (2026-12-22)
+    $$("[data-live-head]").forEach((el) => {
+      if (active.some((r) => r.r === el.dataset.liveHead)) return;
+      const ln = $$(".ln", el).pop();
+      if (ln && el.dataset.none) ln.textContent = el.dataset.none;
+    });
+
     // 카드 아래 '모집 현황' 줄 — 과정별/지역별로 좁혀서 센다
     $$("[data-live-course], [data-live-region]").forEach((el) => {
       const txt = $(".live-txt", el);
@@ -201,7 +208,7 @@
 
   // ---------- 청소년 모집 안내 ----------
   // [data-live-until] = 개강일. 접속 시점에 개강일이 지났으면 모집 요강(.lu-open)을 접고
-  // '개강했습니다' 안내(.lu-past)를 연다 — 제목·설명문·자주 묻는 질문은 다시 빌드해야 바뀐다 (2026-11-17)
+  // '개강했습니다' 안내(data-past)를 그 자리에 끼워 넣는다 — 제목·설명문·자주 묻는 질문은 다시 빌드해야 바뀐다 (2026-11-17)
   (() => {
     const d = new Date();
     const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
@@ -209,7 +216,11 @@
       const o = Date.parse(box.dataset.liveUntil);
       if (isNaN(o) || o > today) return;
       $$(".lu-open", box).forEach((el) => { el.hidden = true; });
-      $$(".lu-past", box).forEach((el) => { el.hidden = false; });
+      if (!box.dataset.past) return;
+      const p = document.createElement("p");
+      p.className = "note";
+      p.textContent = box.dataset.past;
+      box.appendChild(p);
     });
   })();
 
