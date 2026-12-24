@@ -471,6 +471,9 @@ ul,ol{margin:0;padding:0;list-style:none}
 .ft-fine{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:clamp(40px,5vw,64px);padding-top:24px;border-top:1px solid var(--line-d);font-size:13.5px;color:rgba(255,255,255,.45)}
 .ft-fine span{white-space:nowrap}
 .ft-fine .ft-fine-t{white-space:normal}
+/* 공식 홈페이지 오인 방지 안내(브랜드가이드, 2026-12-24) — 전 페이지 푸터 맨 아래 글줄, '광고전화는…' 문장 바로 뒤(.ft-indep). 지우지 말 것.
+   글씨는 맨 아래 글줄 그대로다. 좁은 화면에서는 낱말 사이에서 줄이 바뀌고, 끝의 '파트너 운영 페이지입니다.'만 통째로 내려간다(위 .ft-fine span 의 nowrap) */
+.ft-fine .ft-indep{white-space:normal}
 
 .float{position:fixed;right:24px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:50;display:flex;gap:8px;transition:opacity .4s var(--ease),transform .4s var(--ease)}
 .js .float:not(.is-on){opacity:0;transform:translateY(16px);pointer-events:none;visibility:hidden}
