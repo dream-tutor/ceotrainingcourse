@@ -453,12 +453,15 @@
     wrap.insertAdjacentElement("afterend", btn);
   })();
 
-  // ---------- 수강료 포함 항목 ----------
+  // ---------- 수강료 포함 항목 — 그 행 아래로 펼치고 접는다 ----------
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".fee-note");
     if (!b) return;
-    e.preventDefault();
-    alert(b.dataset.note);
+    const box = $(".sch-incl", b.closest(".sch-row"));
+    if (!box) return;
+    const open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", String(open));
+    box.hidden = !open;
   });
 
   // ---------- 추천의 글 가로 넘기기 ----------

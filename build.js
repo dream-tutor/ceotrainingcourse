@@ -20,7 +20,9 @@
 // ============================================================
 const fs = require("fs");
 const path = require("path");
-const { YEAR_LABEL, NEXT_TERM, FORM_ENDPOINT, PHONE, SCHEDULE, REGIONS, BRANCH, COURSES, REVIEWS: REVIEWS_RAW, ALUMNI } = require("../site/data.js");
+const { YEAR_LABEL, NEXT_TERM, FORM_ENDPOINT, PHONE, SCHEDULE: SCHEDULE_RAW, REGIONS, BRANCH, COURSES, REVIEWS: REVIEWS_RAW, ALUMNI } = require("../site/data.js");
+// 본사 금액을 아직 받지 못한 기수(data.js feeEst)는 금액을 어디에도 적지 않는다 — 읽을 때 fee 를 비워 목록·문장·구조화 데이터에서 함께 빠지게 한다 (2026-12-24 사장님)
+const SCHEDULE = SCHEDULE_RAW.map((r) => (r.feeEst ? { ...r, fee: null } : r));
 // 후기는 원문에서 짧게 발췌해 다듬은 것만 싣고, site 1과 다른 대목(alt)을 쓴다 (2026-10-01 사장님 지시)
 const REVIEWS = REVIEWS_RAW.map((r) => ({ ...r, ...(r.alt || {}) }));
 const { ENDORSEMENTS } = require("../site/ceo-content.js"); // 추천의 글 — 공인의 발언이라 원문 인용
@@ -71,10 +73,9 @@ const ASSETS = ["dc-logo-white.png", "dc-logo-black.png", "class-001.jpg", "clas
 const VER = Date.now().toString(36); // 빌드마다 갱신 — CSS·JS 캐시 어긋남 방지
 
 const fee = (v) => (v == null ? "상담 시 안내" : v.toLocaleString("ko-KR") + "원");
-// 행의 수강료 — 본사 금액을 받기 전 지난 기수 기준으로 넣은 값(data.js feeEst)은 '(예정)'을 붙인다 (2026-12-02 사장님)
-const feeOf = (r) => fee(r.fee) + (r.fee != null && r.feeEst ? " (예정)" : "");
-// 본사 금액이 정해진 기수와 섞인 목록에서 모든 금액이 예정으로 읽히지 않게 '(예정)'이 붙은 줄만 가리킨다 (2026-12-09)
-const FEE_EST_NOTE = "금액 뒤에 ‘(예정)’이라고 적힌 기수는 지난 기수 금액을 옮겨 둔 것이라, 본사 금액이 나오면 달라질 수 있습니다.";
+// 행의 수강료 — 본사 금액을 받기 전인 기수(data.js feeEst)는 금액 대신 '추후 확정'이라고만 적는다
+//   (2026-12-24 사장님 "금액 예정으로 되어 있는건 지워줄래? 미정으로 하든지 추후 정한다고". 12-02~12-23 에는 지난 기수 금액에 '(예정)'을 붙여 적었다)
+const feeOf = (r) => (r.feeEst ? "추후 확정" : fee(r.fee));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lines = (arr) => arr.map((t) => `<span class="ln">${esc(t)}</span>`).join(" ");
 const tl = (t) => (Array.isArray(t) ? lines(t) : esc(t)); // 제목: 배열이면 줄 단위, 문자열이면 그대로
@@ -114,12 +115,16 @@ const TODAY = isoDay(TODAY_KST);
 //   2026-12-22 점검(보고서 31·155·161번): 홈·지역별 안내·CEO 주제 허브·사전 안내는 12-16 에 인천이 늘고 대전 날짜가 바뀌었는데 날짜가 그대로여서 그날을 적었다.
 //   FIX_1222 = 12-22 점검으로 보이는 글을 고친 장(개강 일정, 모집 중인 지역 23장)의 날짜 — 올리는 날(KST)이 다르면 이 값 하나만 고친다
 const FIX_1222 = "2026-12-22";
-const EDITED = { "course-ceo.html": "2026-12-16", "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": FIX_1222, "index.html": "2026-12-16", "regions.html": "2026-12-16", "topic-ceo.html": "2026-12-16", "next-cohort.html": "2026-12-16" };
+//   FIX_1224 = 12-24 본사 최신 목록 반영(대구 HIP 10기 추가, 포항 29기 날짜·금액, 목록에 없는 상주·서울 DCC·이천여주양평·구미 빼기)으로 일정이 바뀐 장
+const FIX_1224 = "2026-12-24";
+const EDITED = { "course-ceo.html": FIX_1224, "course-dcc.html": FIX_1224, "course-hip.html": FIX_1224, "faq.html": "2026-12-16", "about.html": "2026-12-16", "schedule.html": FIX_1224, "index.html": FIX_1224, "regions.html": FIX_1224, "topic-ceo.html": "2026-12-16", "next-cohort.html": "2026-12-16" };
 //   EDITED_SET: 한 지역을 묶어서 적는다 — 새로 만든 인천 17장(처음 올린 날보다 앞선 날짜를 쓰지 않게), 개강일이 바뀐 대전 17장 (2026-12-16)
 //   여러 줄에 걸리면 가장 늦은 날을 쓴다. 12-22 줄의 지역은 그날 모집 중이던 곳을 그대로 적은 것이라 일정이 바뀌어도 고치지 않는다
 const EDITED_SET = [
   [/^(region-incheon\.|incheon-)/, "2026-12-16"], [/^(region-daejeon\.|daejeon-)/, "2026-12-16"],
   [/^region-(seoul|busan|daegu|daejeon|gwangju|ulsan|incheon|jeonbuk|cheonan-asan|yongin|suwon|goyang|siheung|gwangmyeong|hwaseong-osan|gwangju-hanam|icheon|pohang|gumi|sangju|changwon|jinju|yeosu)\.html$/, FIX_1222],
+  // 12-24: 일정이 바뀐 여섯 지역(지역 장 + 주제 조합 장) — 포항(날짜·금액), 대구(HIP 추가), 서울(DCC 빠짐), 상주·이천·구미(기수 빠짐)
+  [/^(region-)?(pohang|daegu|seoul|sangju|icheon|gumi)[.-]/, FIX_1224],
 ];
 const editedSet = (file) => EDITED_SET.filter(([re]) => re.test(file)).map(([, d]) => d).sort().pop() || "";
 const LAUNCH_DAY = Date.UTC(2026, 8, 22);
@@ -213,6 +218,7 @@ const IC = {
   phone: `<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.6 3.8h2.6l1.3 3.6-1.7 1.3a11.6 11.6 0 0 0 6.5 6.5l1.3-1.7 3.6 1.3v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 6a2 2 0 0 1 2-2.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
   plus: `<svg class="ic ic-plus" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   close: `<svg class="ic" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  chev: `<svg class="ic ic-chev" viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
 const NAV = [
@@ -282,8 +288,16 @@ function heroSm({ trail, badge, eyebrow, title, sub, subHtml = "", extra = "", a
 const secHead = ({ eyebrow, title, sub, dark = false, cls = "" }) =>
   `<div class="sec-head reveal${cls ? " " + cls : ""}">${eyebrow ? `<p class="eyebrow${dark ? " on-dark" : ""}">${esc(eyebrow)}</p>` : ""}<h2 class="h-xl${dark ? " on-dark" : ""}">${tl(title)}</h2>${sub ? `<p class="lead${dark ? " on-dark" : ""}">${esc(sub)}</p>` : ""}</div>`;
 
+// 수강료 포함 항목 — 금액 아래 작은 단추를 누르면 그 행 아래로 목록이 펼쳐진다 (2026-12-24 사장님 "포함항목이 좀 어색하게 있네").
+//   그 전에는 금액 밑에 왼쪽으로 붙은 밑줄 글자였고, 누르면 브라우저 알림 창(alert)이 떴다.
+//   글 끝에 띄어 쓴 괄호 말('… (부가세 포함)')은 항목이 아니라 금액 전체에 붙는 말이라 목록 밖 덧말로 뺀다
+function inclParts(text) {
+  const m = String(text).match(/^(.*\S)\s+\(([^()]+)\)$/);
+  return { items: (m ? m[1] : String(text)).split(/\s+·\s+/).filter(Boolean), tail: m ? m[2] : "" };
+}
 // 일정 행 — 수료일은 표기하지 않는다(첫 사이트와 같은 규칙). 이틀 과정만 교육일 전체를 적는다
 function schedRow(r) {
+  const incl = r.includes ? inclParts(r.includes) : null;
   const st = schedStatus(r);
   const c = COURSES[r.course];
   const reg = REGIONS[r.region];
@@ -293,17 +307,17 @@ function schedRow(r) {
         <div class="sch-date"><strong>${esc(openLabel(r))}</strong><span>${esc(r.day || "")}</span></div>
         <div class="sch-main"><h3><a href="${regionFile(r.region)}">${esc(r.name)}</a>${r.gi ? ` <em>${esc(r.gi)}기</em>` : ""}</h3><p><a href="${courseFile(r.course)}">${esc(courseName)}</a> · ${esc(period)}</p></div>
         <div class="sch-end">
-          <div class="sch-fee">${feeOf(r)}${r.includes ? `<button type="button" class="fee-note" aria-label="${esc(r.name)} 수강료 포함 항목" data-note="${esc(r.includes)}">포함 항목</button>` : ""}</div>
+          <div class="sch-fee">${feeOf(r)}${incl ? `<button type="button" class="fee-note" aria-expanded="false" aria-label="${esc(r.name)} 수강료 포함 항목">포함 항목${IC.chev}</button>` : ""}</div>
           <div class="sch-st"><span class="st-badge">${ST_LABEL[st]}</span></div>
           <a class="sch-cta" href="#consult" data-preset-course="${esc(c.name)}" data-preset-region="${esc(reg.name)}" aria-label="${esc(r.name)} 상담 신청">상담${IC.arrow}</a>
-        </div>
+        </div>${incl ? `
+        <div class="sch-incl" hidden><strong>수강료 포함 항목${incl.tail ? `<small>${esc(incl.tail)}</small>` : ""}</strong><ul>${incl.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
       </li>`;
 }
 // tools: 대상·지역 필터가 있는 전체 목록(홈·일정 페이지) / 없으면 그대로 다 보여 주는 목록(과정·지역 페이지)
 function schedListHtml(rows, { tools = false } = {}) {
   const items = rows.slice().sort(bySchedule).map(schedRow).join("\n      ");
-  const estNote = rows.some((r) => r.feeEst && r.fee != null) ? `\n    <p class="lead sch-fee-note" style="font-size:.86em;margin-top:10px">${esc(FEE_EST_NOTE)}</p>` : "";
-  if (!tools) return `<ul class="sch-list reveal">\n      ${items}\n    </ul>${estNote}`;
+  if (!tools) return `<ul class="sch-list reveal">\n      ${items}\n    </ul>`;
   const pills = [`<button type="button" class="pill is-on" role="radio" data-group="all" aria-checked="true">전체</button>`]
     .concat(GROUPS.map((g) => `<button type="button" class="pill" role="radio" data-group="${g.key}" aria-checked="false" tabindex="-1">${g.label}</button>`)).join("");
   const regionOpts = Object.entries(REGIONS).map(([slug, r]) => `<option value="${slug}">${r.name}</option>`).join("");
@@ -319,7 +333,7 @@ function schedListHtml(rows, { tools = false } = {}) {
     <div class="sch-foot">
       <button type="button" class="sch-more" id="schMore" aria-expanded="false" hidden><span></span>${IC.plus}</button>
       <button type="button" class="sch-past" id="schPast" aria-expanded="false" hidden>이미 개강한 기수 <b></b>개 <i>보기</i></button>
-    </div>${estNote}`;
+    </div>`;
 }
 
 // 카드 아래 '모집 현황' 줄 — 빌드 시점 값으로 찍되, app.js가 접속 시점 기준으로 다시 채운다.
@@ -429,7 +443,6 @@ function regionFacts(slug) {
   const topRow = (giPick.length ? giPick : giRows).slice().sort((p, q) => +q.gi - +p.gi)[0];
   const sisters = Object.keys(REGIONS).filter((x) => x !== slug && REGIONS[x].branch === r.branch);
   const alum = ALUMNI.filter((a) => a.region === slug);
-  const est = act.filter((x) => x.feeEst && x.fee != null);
   const fees = [...new Set(act.map((x) => x.fee).filter(Boolean))].sort((a, b) => a - b);
   const out = [];
   if (topRow) {
@@ -447,11 +460,6 @@ function regionFacts(slug) {
   // 모집 중인 기수 가운데 수강료가 아직 없는 기수(서울 CEO 104기)가 섞여 있으면 이 문장을 쓰지 않는다 —
   //   '모집 중인 기수의 수강료는 770,000원'이라고 쓰면 청소년 과정 금액이 최고경영자 코스 금액처럼 읽힌다 (2026-11-17). 금액은 일정 목록의 줄마다 나온다
   if (fees.length && act.every((x) => x.fee != null)) out.push(fees.length === 1 ? `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}입니다.` : `현재 모집 중인 기수의 수강료는 ${fee(fees[0])}부터 ${fee(fees[fees.length - 1])}까지입니다.`);
-  // 본사 금액이 정해진 기수와 섞여 있으면 예정인 기수만 짚는다 (2026-12-09)
-  //   첫 사이트의 같은 안내와 다른 문장으로 쓴다 (2026-12-09 검토)
-  if (est.length && fees.length && act.every((x) => x.fee != null)) out.push(est.length === act.length
-    ? "이 금액은 본사 발표 전이라 앞 기수 수강료를 그대로 가져온 것으로, 확정되면 달라질 수 있습니다."
-    : `이 가운데 ${est.map((x) => `${x.name}${x.gi ? ` ${x.gi}기` : ""}`).join(", ")} 금액은 본사 발표 전이라 앞 기수 수강료를 그대로 가져왔습니다.`);
   return out;
 }
 

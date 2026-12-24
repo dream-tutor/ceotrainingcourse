@@ -65,7 +65,7 @@ for (const t of ["2026-12-02", "2027-01-10", "2027-03-01", "2027-05-01", "2027-0
   }
 }
 
-// ── 5. 오늘 기준 기대값 (2026-12-16 본사 목록 23개 과정 + 그 목록에 아직 없는 상주·서울 DCC·이천여주양평·포항·구미 5개)
+// ── 5. 오늘 기준 기대값 (2026-12-24 본사 최신 목록 25개 과정 — 목록에 없는 상주·서울 DCC·이천여주양평·구미 4개는 뺐다)
 console.log("5. 오늘 기준 표본");
 {
   const ref = day("2026-12-16");
@@ -80,6 +80,10 @@ console.log("5. 오늘 기준 표본");
   check(iso(D.schedDate(dj.open, ref)) === "2027-03-09" && iso(D.closeDate(dj, ref)) === "2027-05-25", `대전 ${iso(D.schedDate(dj.open, ref))}~${iso(D.closeDate(dj, ref))} (기대 2027-03-09~2027-05-25)`);
   const ic = SCHEDULE.find((r) => r.name === "인천 CEO"); // 12-16 목록에 새로 들어옴
   check(iso(D.schedDate(ic.open, ref)) === "2027-03-16" && iso(D.closeDate(ic, ref)) === "2027-06-01", `인천 ${iso(D.schedDate(ic.open, ref))}~${iso(D.closeDate(ic, ref))} (기대 2027-03-16~2027-06-01)`);
+  const ph = SCHEDULE.find((r) => r.name === "포항 CEO"); // 12-24 목록에서 04.07(수) → 03.04(목)
+  check(iso(D.schedDate(ph.open, ref)) === "2027-03-04" && iso(D.closeDate(ph, ref)) === "2027-05-20", `포항 ${iso(D.schedDate(ph.open, ref))}~${iso(D.closeDate(ph, ref))} (기대 2027-03-04~2027-05-20)`);
+  const hip = SCHEDULE.find((r) => r.name === "대구 HIP"); // 12-24 목록에 새로 들어옴 — 수·목·금 사흘
+  check(iso(D.schedDate(hip.open, ref)) === "2027-03-03" && iso(D.closeDate(hip, ref)) === "2027-03-05", `대구 HIP ${iso(D.schedDate(hip.open, ref))}~${iso(D.closeDate(hip, ref))} (기대 2027-03-03~2027-03-05)`);
   // 적어 둔 요일이 달력과 맞는가 — 날짜만 고치고 요일을 안 고치는 실수를 잡는다
   for (const r of SCHEDULE) {
     const t0 = D.schedDate(r.open, ref);
@@ -90,8 +94,8 @@ console.log("5. 오늘 기준 표본");
   const active = SCHEDULE.filter((r) => D.isActive(r, ref));
   const regions = new Set(active.map((r) => r.region)).size;
   console.log(`   모집 중 ${active.length}개 기수 · ${regions}개 지역`);
-  check(active.length === 28, `모집 기수 ${active.length} (기대 28)`);
-  check(regions === 23, `모집 지역 ${regions} (기대 23)`);
+  check(active.length === 25, `모집 기수 ${active.length} (기대 25)`);
+  check(regions === 20, `모집 지역 ${regions} (기대 20)`);
 }
 
 console.log(fail ? `\n실패 ${fail}건` : "\n전부 통과");

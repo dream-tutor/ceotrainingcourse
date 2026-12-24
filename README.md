@@ -84,7 +84,7 @@ JSON-LD `dateModified`·사이트맵 `lastmod`·푸터 '정보 업데이트'는 
 그 지역 동문 모임을 말하지 않는다. 주제 글은 `regionLeadTbd`·`regionNoteTbd` 가 있으면 그것을 대신 쓴다(`regionCopy()`).
 
 현재 수치 (`node test-similar.js`로 확인):
-- 평균 본문 2,090자
+- 평균 본문 2,045자
 - 같은 주제 다른 지역 유사도 0.631 / 같은 지역 다른 주제 0.436
 - 80% 넘는 쌍 0개 (최대 0.779)
 
